@@ -738,7 +738,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.11.0",
+  VERSIONE: "2.11.1",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -1505,9 +1505,15 @@ function fitTiles(){
   const st=g.querySelector(".st")?18:0;
   let cols=getComputedStyle(g).gridTemplateColumns.split(" ").length||2;
   if(innerWidth>=700){
-    // computer e tablet: le tessere riempiono lo spazio; se non ci stanno, scorre la pagina intera
+    // computer e tablet: con tante app aggiungo colonne (fino a 6) finché le tessere stanno tutte nello schermo
+    const W=g.clientWidth, base=cols;
+    for(let c=base;c<=6;c++){
+      if(c>base && (W-gap*(c-1))/c<150) break;          // tessere troppo strette: mi fermo
+      cols=c; if(perDi(c)>=165 || Math.ceil(n/c)===1) break;
+    }
+    if(cols!==base) g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
     const per=perDi(cols);
-    if(per<118){ B.classList.add("scorre"); g.style.gridAutoRows="210px"; g.style.setProperty("--ico",(210-96-st)+"px"); return; }
+    if(per<100){ B.classList.add("scorre"); g.style.gridAutoRows="170px"; g.style.setProperty("--ico",(170-96-st)+"px"); g.classList.add("nodesc"); return; }
     const h=Math.min(per,250); g.style.gridAutoRows=h+"px";
     const conDesc=h>=170;
     g.style.setProperty("--ico",Math.max(48,Math.min(112,h-(conDesc?96:56)-st))+"px"); g.classList.toggle("nodesc",!conDesc);
@@ -1516,12 +1522,12 @@ function fitTiles(){
   // telefono: tutto in una schermata
   if(cols===2 && n>6 && perDi(2)<104 && g.clientWidth>=320){ cols=3; g.style.gridTemplateColumns="repeat(3,minmax(0,1fr))"; g.classList.add("c3"); }
   let per=perDi(cols);
-  if(per<84){ B.classList.add("scorre"); per=112; }   // schermo molto piccolo: scorre la pagina intera
+  if(per<74){ B.classList.add("scorre"); per=104; }   // schermo molto piccolo: scorre la pagina intera
   per=Math.min(per,200);   // poche app: tessere normali, non giganti
   g.style.gridAutoRows=per+"px";
   const conDesc = per>=190;
   const extra=(st?16:0)+(cols===3?14:0);
-  const ico=Math.max(36,Math.min(92, per-(conDesc?92:46)-extra));
+  const ico=Math.max(30,Math.min(92, per-(conDesc?92:46)-extra));
   g.style.setProperty("--ico",ico+"px"); g.classList.toggle("nodesc",!conDesc);
 }
 addEventListener("resize",()=>requestAnimationFrame(fitTiles));
