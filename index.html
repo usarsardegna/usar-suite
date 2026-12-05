@@ -293,6 +293,7 @@ body.admin .pers-strip{display:flex}
 .tg3 button.on{color:#fff}
 .tg3 button.on.att{background:#2fb36d;border-color:#2fb36d}
 .tg3 button.on.lgs{background:#e07a10;border-color:#e07a10}
+.tg3 button.on.ctr{background:#2f8fd6;border-color:#2f8fd6}
 .tg3 button.on.adm{background:#c8102e;border-color:#c8102e}
 .tg3 button.key{color:var(--amber)}
 .pleg{flex-shrink:0;font-size:12px;color:var(--muted);margin:0 2px 8px;display:flex;gap:10px;flex-wrap:wrap}
@@ -506,7 +507,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
       <input id="pq" type="text" placeholder="Cerca nome o qualifica…" autocomplete="off">
     </div>
     <div class="chips" id="pFil"></div>
-    <div class="pleg"><span><b style="color:#2fb36d">ATT</b> attivo</span><span><b style="color:#e07a10">LOG</b> logista</span><span><b style="color:#e8384f">ADM</b> admin</span><span>🔑 azzera PIN</span></div>
+    <div class="pleg"><span><b style="color:#2fb36d">ATT</b> attivo</span><span><b style="color:#e07a10">LOG</b> logista</span><span><b style="color:#2f8fd6">CTR</b> vede i Controlli</span><span><b style="color:#e8384f">ADM</b> admin</span><span>🔑 azzera PIN</span></div>
     <div class="v-list" id="pList"></div>
   </section>
 
@@ -700,6 +701,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
     <label>Nome</label><input class="in" id="pfNom" maxlength="40" autocapitalize="characters">
     <label>Qualifica (facoltativa)</label><input class="in" id="pfQua" maxlength="40" placeholder="es. Vigile del Fuoco">
     <label class="check"><input type="checkbox" id="pfLog"> 📦 Logista</label>
+    <label class="check"><input type="checkbox" id="pfCtr"> ✅ Vede i Controlli</label>
     <label class="check"><input type="checkbox" id="pfAdm"> 🛠️ Admin della suite</label>
     <div class="hint">Entra la prima volta con il codice squadra, sceglie il suo nome e crea il PIN.</div>
     <div class="err" id="pfErr"></div>
@@ -736,7 +738,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.9.1",
+  VERSIONE: "2.10.0",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -824,8 +826,11 @@ function demoDb(){
 async function demoApi(q){
   await new Promise(r=>setTimeout(r,250));
   const db = demoDb(), save=()=>store.set("usarSuite.demo",db);
-  const resp = u => ({ok:true, token:"demo."+u.id, utente:{id:u.id,nome:u.nome}, nome:u.nome, qualifica:u.qualifica, admin:u.admin, apps:db.apps, guide:db.guide.filter(g=>!g.visibile||g.visibile==="Tutti"||u.admin||(g.visibile==="Logisti"&&u.logista)), avvisi:db.avvisi, meteo:db.meteo, telegram:{regionale:true,comando:true}});
+  const resp = u => ({ok:true, token:"demo."+u.id, utente:{id:u.id,nome:u.nome}, nome:u.nome, qualifica:u.qualifica, admin:u.admin, apps:db.apps.filter(a=>demoCtrlOk(u)||!isCtrl(a)), guide:db.guide.filter(g=>!g.visibile||g.visibile==="Tutti"||u.admin||(g.visibile==="Logisti"&&u.logista)), avvisi:db.avvisi, meteo:db.meteo, telegram:{regionale:true,comando:true}});
   const daTok = t => db.utenti.find(u=>"demo."+u.id===t && u.pin);
+  function demoCtrlOk(u){ const p=(db.pers||[]).find(x=>x.id===u.id); return u.admin || (p ? !!p.controlli : u.id==="U003"); }
+  if(q.azione==="controlli"){ const u=daTok(q.token); if(!u) return {ok:false,codice:"SESSIONE"}; if(!demoCtrlOk(u)) return {ok:true,abilitato:false};
+    return {ok:true,abilitato:true,dati:{scaduti:2,inScadenza:3,inRegola:5,elenco:[{nome:"Controllo DUCATO",stato:"SCADUTO"},{nome:"Batterie in carica",stato:"SCADUTO"},{nome:"Radio cariche",stato:"IN SCADENZA"}]}}; }
   const cod = () => String(q.codice||"").trim().toUpperCase()===db.codice;
   switch(q.azione){
     case "nomi": return cod() ? {ok:true, utenti:db.utenti.map(u=>({id:u.id,nome:u.nome,registrato:!!u.pin}))} : {ok:false,errore:"Codice squadra errato"};
@@ -864,15 +869,15 @@ async function demoApi(q){
   if(["personale","aggiornaPersona","azzeraPin","aggiungiPersona"].includes(q.azione)){
     db.pers = db.pers || [
       {id:"U001",nome:"Rossi Mario",qualifica:"Referente suite",attivo:true,admin:true,logista:false,registrato:true,ultimo:new Date().toISOString().slice(0,16),io:true},
-      {id:"U002",nome:"Bianchi Luca",qualifica:"Vigile del Fuoco",attivo:true,admin:false,logista:false,registrato:true,ultimo:new Date(Date.now()-2*36e5).toISOString().slice(0,16)},
-      {id:"U003",nome:"Serra Giovanni",qualifica:"Capo squadra",attivo:true,admin:false,logista:true,registrato:false,ultimo:""},
-      {id:"U004",nome:"Pinna Antonio",qualifica:"Logista",attivo:true,admin:false,logista:true,registrato:true,ultimo:new Date(Date.now()-50*36e5).toISOString().slice(0,16)},
+      {id:"U002",nome:"Bianchi Luca",qualifica:"Vigile del Fuoco",attivo:true,admin:false,logista:false,controlli:false,registrato:true,ultimo:new Date(Date.now()-2*36e5).toISOString().slice(0,16)},
+      {id:"U003",nome:"Serra Giovanni",qualifica:"Capo squadra",attivo:true,admin:false,logista:true,controlli:true,registrato:false,ultimo:""},
+      {id:"U004",nome:"Pinna Antonio",qualifica:"Logista",attivo:true,admin:false,logista:true,controlli:true,registrato:true,ultimo:new Date(Date.now()-50*36e5).toISOString().slice(0,16)},
       {id:"U005",nome:"Melis Francesca",qualifica:"Vigile del Fuoco",attivo:true,admin:false,logista:false,registrato:false,ultimo:""},
       {id:"U006",nome:"Usai Paolo",qualifica:"Vigile del Fuoco",attivo:false,admin:false,logista:false,registrato:true,ultimo:""}];
     const P=db.pers.find(x=>x.id===q.id);
     if(q.azione==="aggiornaPersona"&&P) P[q.campo]=q.valore;
     if(q.azione==="azzeraPin"&&P) P.registrato=false;
-    if(q.azione==="aggiungiPersona") db.pers.push({id:"U"+(db.pers.length+1).toString().padStart(3,"0"),nome:q.cognome+" "+q.nome,qualifica:q.qualifica,attivo:true,admin:q.admin,logista:q.logista,registrato:false,ultimo:""});
+    if(q.azione==="aggiungiPersona") db.pers.push({id:"U"+(db.pers.length+1).toString().padStart(3,"0"),nome:q.cognome+" "+q.nome,qualifica:q.qualifica,attivo:true,admin:q.admin,logista:q.logista,controlli:q.controlli,registrato:false,ultimo:""});
     save(); return {ok:true, persone:db.pers.slice().sort((a,b)=>a.nome.localeCompare(b.nome))};
   }
   save(); return {ok:true, apps:db.apps, guide:db.guide, avvisi:db.avvisi, esito:q.canale?"telegram_ok":""};
@@ -1397,7 +1402,7 @@ function askDeleteAvviso(i){
 
 /* ======================= PERSONALE ======================= */
 let persone=[], pFiltro="tutti";
-const PFIL=[["tutti","Tutti"],["mai","Mai entrati"],["adm","Admin"],["lgs","Logisti"],["off","Disattivati"]];
+const PFIL=[["tutti","Tutti"],["mai","Mai entrati"],["adm","Admin"],["lgs","Logisti"],["ctr","Controlli"],["off","Disattivati"]];
 async function caricaPersonale(){
   $("pList").innerHTML='<div class="g-empty">Caricamento…</div>';
   try{ const r=await api("personale",{token:sess.token}); gestisciPers(r); }
@@ -1426,11 +1431,12 @@ function renderPersonale(){
       <div class="tg3">
         <button class="att ${p.attivo?"on":""}" onclick="setPers('${p.id}','attivo',${!p.attivo})" ${p.io?"disabled":""} title="Attivo">ATT</button>
         <button class="lgs ${p.logista?"on":""}" onclick="setPers('${p.id}','logista',${!p.logista})" title="Logista">LOG</button>
+        <button class="ctr ${p.controlli?"on":""}" onclick="setPers('${p.id}','controlli',${!p.controlli})" title="Vede i Controlli">CTR</button>
         <button class="adm ${p.admin?"on":""}" onclick="setPers('${p.id}','admin',${!p.admin})" ${p.io?"disabled":""} title="Admin">ADM</button>
         <button class="key" onclick="askAzzera('${p.id}')" ${p.registrato?"":"disabled"} title="Azzera PIN">🔑</button>
       </div></div>`).join("") : '<div class="g-empty">Nessuna persona.</div>';
 }
-function filtroP(p,k){ return k==="tutti"?p.attivo : k==="mai"?(p.attivo&&!p.registrato) : k==="adm"?p.admin : k==="lgs"?p.logista : !p.attivo; }
+function filtroP(p,k){ return k==="tutti"?p.attivo : k==="mai"?(p.attivo&&!p.registrato) : k==="adm"?p.admin : k==="lgs"?p.logista : k==="ctr"?p.controlli : !p.attivo; }
 $("pFil").onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ pFiltro=b.dataset.f; renderPersonale(); } };
 $("pq").addEventListener("input",renderPersonale);
 async function setPers(id,campo,valore){
@@ -1446,12 +1452,12 @@ function askAzzera(id){
     try{ const r=await api("azzeraPin",{token:sess.token,id}); gestisciPers(r); if(r.ok) setStatus("PIN azzerato ✓"); }catch(e){ setStatus("Nessuna connessione"); } };
   openModal("askM");
 }
-function openPersona(){ ["pfCog","pfNom","pfQua"].forEach(i=>$(i).value=""); $("pfLog").checked=false; $("pfAdm").checked=false; $("pfErr").textContent=""; openModal("persM"); }
+function openPersona(){ ["pfCog","pfNom","pfQua"].forEach(i=>$(i).value=""); $("pfLog").checked=false; $("pfCtr").checked=false; $("pfAdm").checked=false; $("pfErr").textContent=""; openModal("persM"); }
 async function savePersona(){
   const cognome=$("pfCog").value.trim(), nome=$("pfNom").value.trim();
   if(!cognome||!nome){ $("pfErr").textContent="Scrivi cognome e nome"; return; }
   busy($("pfSave"),true);
-  try{ const r=await api("aggiungiPersona",{token:sess.token,cognome,nome,qualifica:$("pfQua").value.trim(),logista:$("pfLog").checked,admin:$("pfAdm").checked});
+  try{ const r=await api("aggiungiPersona",{token:sess.token,cognome,nome,qualifica:$("pfQua").value.trim(),logista:$("pfLog").checked,controlli:$("pfCtr").checked,admin:$("pfAdm").checked});
     if(r.ok){ closeModal("persM"); gestisciPers(r); setStatus("Persona aggiunta ✓"); } else $("pfErr").textContent=r.errore||"Errore"; }
   catch(e){ $("pfErr").textContent="Nessuna connessione. Riprova."; }
   busy($("pfSave"),false);
@@ -1549,7 +1555,7 @@ function ctrlPulisci(d){
     .map(x=>({nome:String(x&&x.nome||"").trim().slice(0,60), stato:String(x&&x.stato||"").trim().toUpperCase()})).filter(x=>x.nome);
   return {scaduti:num(d.scaduti), inScadenza:num(d.inScadenza), elenco};
 }
-function ctrlJsonp(url){
+function ctrlJsonp_nonusata(url){
   return new Promise((ok,ko)=>{
     const cb="usarCtrl_"+Date.now()+"_"+(++ctrlSeq), s=document.createElement("script");
     const fine=(f,v)=>{ clearTimeout(t); window[cb]=function(){}; s.remove(); f(v); };
@@ -1560,20 +1566,14 @@ function ctrlJsonp(url){
 }
 async function leggiControlli(){
   const a=ctrlApp();
-  if(!a){ if(ctrl){ ctrl=null; render(); } renderCtrlBanner(); return; }
+  if(!a || !sess){ if(ctrl){ ctrl=null; render(); } renderCtrlBanner(); return; }
   if(ctrlInCorso) return; ctrlInCorso=true;
   let d=null;
   try{
-    if(DEMO){ d=ctrlPulisci({ok:true,scaduti:2,inScadenza:3,inRegola:5,elenco:[{nome:"Controllo DUCATO",stato:"SCADUTO",giorni:-3},{nome:"Batterie in carica",stato:"SCADUTO",giorni:null},{nome:"Radio cariche",stato:"IN SCADENZA",giorni:1}]}); }
-    else{
-      const url=String(a.link).trim().split(/[?#]/)[0]+"?api=controlli";
-      try{
-        const ac=new AbortController(), t=setTimeout(()=>ac.abort(),10000);
-        const r=await fetch(url,{signal:ac.signal,cache:"no-store",redirect:"follow"}); clearTimeout(t);
-        d=ctrlPulisci(await r.json());
-      }catch(e){ d=ctrlPulisci(await ctrlJsonp(url)); }   // piano B: JSONP
-    }
-  }catch(e){ d=null; }                                     // nessuna rete o errore: niente pallino, niente messaggi
+    // i numeri li legge lo script della suite sul server, e solo per chi ha la spunta CONTROLLI o è admin
+    const r=await api("controlli",{token:sess.token});
+    if(r && r.ok && r.abilitato && r.dati) d=ctrlPulisci(Object.assign({ok:true},r.dati));
+  }catch(e){ d=null; }                                   // nessuna rete o errore: niente pallino, niente messaggi
   ctrlInCorso=false; ctrlOra=Date.now();
   if(!sess) return;
   ctrl=d; renderCtrlBanner(); render();
