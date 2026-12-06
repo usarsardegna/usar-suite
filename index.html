@@ -302,7 +302,31 @@ body.admin .pers-strip{display:flex}
 body.admin .g-sync{display:block}
 
 /* ===== METEO stile USAR-TAC ===== */
-#meteo{overflow-y:auto}
+/* meteo: scorre la pagina intera (niente riquadro con barra interna) */
+#meteo{flex:none;overflow:visible}
+.mt-body{display:flex;flex-direction:column}
+.mt-col,.mt-col2{min-width:0;display:flex;flex-direction:column}
+.mt-hrs-box{position:relative;margin-bottom:10px}
+.mt-hrs-box .mt-hrs{margin-bottom:0}
+.mt-hrs-box::after{content:"";position:absolute;top:0;right:0;bottom:2px;width:28px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--bg))}
+#meteo .mt-map{flex:none;height:clamp(280px,48vh,420px);min-height:0}
+@media (min-width:600px){
+  .mt-hrs-box::after{display:none}
+  #meteo .mt-hrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));overflow:visible}
+  #meteo .mt-hr{width:auto}
+}
+@media (min-width:900px){
+  .mt-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:stretch}
+  .mt-col2 .mt-acts{margin-top:10px}
+  #meteo .mt-map{flex:1;height:auto;min-height:380px}
+  #meteo .mt-comp{width:140px;height:140px}
+}
+@media (max-width:400px){
+  #meteo .mt-comp{width:104px;height:104px}
+  #meteo .mt-comp .sp{font-size:24px}
+  #meteo .mt-card{padding:7px 8px}
+  #meteo .mt-card .v{font-size:16px}
+}
 .mt-top{flex-shrink:0;display:flex;gap:10px;margin-bottom:10px;align-items:stretch}
 .mt-comp{flex-shrink:0;width:128px;height:128px;position:relative}
 .mt-comp svg{width:100%;height:100%}
@@ -353,6 +377,16 @@ body.admin .g-sync{display:block}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
 /* ===== CASSAFORTE PIN ===== */
+.stato-strip{background:linear-gradient(90deg,rgba(47,179,109,.22),rgba(47,179,109,.04))!important;border-color:rgba(47,179,109,.5)!important}
+.stato-strip .n{color:#8fe0b5!important}
+.st-sec{font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--muted);margin:14px 2px 6px}
+.st-row{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.st-row .sd{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.st-row .sd.s-ok{background:#2fb36d}.st-row .sd.s-warn{background:#f2a900}.st-row .sd.s-ko{background:#e8384f}
+.st-row .nm{font-weight:700;flex:1;min-width:0}.st-row .nt{color:var(--muted);font-size:12.5px;text-align:right}
+.st-row .sub{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:2px;word-break:break-word}
+.st-btn{border:1px solid var(--line);background:var(--panel2,#243041);color:var(--text);border-radius:10px;padding:7px 11px;font-weight:700;font-size:13px}
+.offline-bar{flex-shrink:0;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(242,169,0,.14);border:1px solid rgba(242,169,0,.5);color:#ffd36b;font-size:13px;font-weight:700}
 .vault-strip{display:none;flex-shrink:0;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:11px 14px;border-radius:14px;
   background:linear-gradient(90deg,rgba(200,16,46,.25),rgba(200,16,46,.05));border:1px solid rgba(232,56,79,.55);color:var(--text);font-size:15px;text-align:left}
 body.admin .vault-strip{display:flex}
@@ -465,6 +499,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
 
   <!-- ================= HOME ================= -->
   <section id="home" hidden>
+    <div class="offline-bar" id="offBar" hidden></div>
     <a class="ctrl-banner" id="ctrlBanner" target="_blank" rel="noopener" hidden></a>
     <div class="hero">
       <img src="logo-usar.png" alt="">
@@ -483,6 +518,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
     <div class="adminbar" id="adminbar" hidden><div><b>Modalità gestione</b><br>Aggiungi, modifica, sposta le app</div><button onclick="toggleAdmin()">Fine</button></div>
     <button class="avv-banner" id="avvBanner" onclick="showView('avvisi')" hidden></button>
     <button class="vault-strip" onclick="apriVault()"><span style="font-size:20px">🔐</span><b>PIN delle app</b><span style="margin-left:auto;color:#f39aa6;font-weight:700;font-size:13px">solo admin</span>›</button>
+    <button class="pers-strip stato-strip" onclick="showView('stato')"><span style="font-size:20px">🩺</span><b>Stato del sistema</b><span class="n" id="nStato">app, backup, guide</span>›</button>
     <button class="pers-strip" onclick="showView('personale')"><span style="font-size:20px">👥</span><b>Personale</b><span class="n" id="nPers">gestisci accessi e PIN</span>›</button>
     <button class="guide-strip" onclick="showGuide()"><span class="gs-ico">📚</span><b>Guide e manuali</b><span class="gs-n" id="nGuide"></span>›</button>
     <div class="section" id="secApps"><span>LE TUE APP</span><span id="nApps"></span></div>
@@ -496,6 +532,13 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
   <section id="avvisi" class="view" hidden>
     <div class="g-top"><button class="back" onclick="backHome()">← App</button><h2>📢 Avvisi</h2></div>
     <div class="v-list" id="aList"></div>
+  </section>
+
+  <!-- ================= STATO DEL SISTEMA (solo admin) ================= -->
+  <section id="stato" class="view" hidden>
+    <div class="g-top"><button class="back" onclick="backHome()">← App</button><h2>🩺 Stato del sistema</h2>
+      <button class="back" style="margin-left:auto" id="stRefresh" onclick="caricaStato()">🔄 Controlla</button></div>
+    <div class="v-list" id="stList"></div>
   </section>
 
   <!-- ================= PERSONALE ================= -->
@@ -522,13 +565,19 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
   <!-- ================= METEO ================= -->
   <section id="meteo" class="view" hidden>
     <div class="g-top"><button class="back" onclick="backHome()">← App</button><h2>🌦️ Meteo</h2><span id="mtLuogo" style="margin-left:auto;color:var(--muted);font-size:13px;text-align:right"></span></div>
-    <div class="mt-top"><div class="mt-comp" id="mtComp"></div><div class="mt-cards" id="mtCards"></div></div>
-    <div class="mt-sky" id="mtSky"></div>
-    <div class="mt-hrs" id="mtHrs"></div>
-    <div class="mt-map" id="mtMap" style="min-height:230px"></div>
-    <div class="mt-acts">
-      <button id="mtPos" onclick="meteoPosizione()">📍 La mia posizione</button>
-      <a id="mtWindy" href="https://www.windy.com" target="_blank" rel="noopener">🌬️ Apri Windy</a>
+    <div class="mt-body">
+      <div class="mt-col">
+        <div class="mt-top"><div class="mt-comp" id="mtComp"></div><div class="mt-cards" id="mtCards"></div></div>
+        <div class="mt-sky" id="mtSky"></div>
+        <div class="mt-hrs-box"><div class="mt-hrs" id="mtHrs"></div></div>
+      </div>
+      <div class="mt-col2">
+        <div class="mt-map" id="mtMap"></div>
+        <div class="mt-acts">
+          <button id="mtPos" onclick="meteoPosizione()">📍 La mia posizione</button>
+          <a id="mtWindy" href="https://www.windy.com" target="_blank" rel="noopener">🌬️ Apri Windy</a>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -738,7 +787,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.11.1",
+  VERSIONE: "2.12.1",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -865,6 +914,12 @@ async function demoApi(q){
     if(q.azione==="eliminaVault") db.vault=db.vault.filter(x=>x.id!==q.id);
     save(); return {ok:true, voci:db.vault};
   }
+  if(q.azione==="stato"||q.azione==="backupOra"){ return {ok:true, ora:new Date().toISOString(),
+    app:db.apps.map((a,i)=>({nome:a.nome, stato:i===4?"warn":"ok", nota:i===4?"chiede l'accesso Google":""})),
+    controlli:{letti:true,scaduti:2},
+    backup:{ultimo:q.azione==="backupOra"?new Date().toISOString():new Date(Date.now()-3*864e5).toISOString(), cartella:"https://drive.google.com/drive/folders/DEMO", fatto:q.azione==="backupOra"?"USAR-SAR01 SUITE – backup (prova)":""},
+    guide:{ultimaSync:new Date(Date.now()-20*6e4).toISOString(), problemi:[{file:"Guida_Operatore.pdf",motivo:'app non riconosciuta: usa "NOME APP - Tipo - Titolo.pdf"',cartella:"TUTTI"},{file:"SGO USAR - Guida uso - Guida.pdf",motivo:"fuori dalle cartelle TUTTI / LOGISTI / SOLO ADMIN"}]},
+    telegram:{regionale:true,comando:true}}; }
   if(q.azione==="sincronizzaGuide"){ save(); return {ok:true, apps:db.apps, guide:db.guide, avvisi:db.avvisi, esito:"sync: nuove 0 · aggiornate 0 · tolte 0"}; }
   if(["personale","aggiornaPersona","azzeraPin","aggiungiPersona"].includes(q.azione)){
     db.pers = db.pers || [
@@ -1176,13 +1231,14 @@ function dataIt(d){ if(!d) return ""; const [y,m,g]=d.split("-"); return g+"/"+m
 function tipoInfo(k){ return TIPI.find(t=>t.k===k) || TIPI[4]; }
 function imgOrIcon(ic, size){ return isImg(ic) ? `<img src="${esc(ic)}" alt="" style="width:${size}px;height:${size}px">` : ""; }
 
-const VISTE=["home","guide","avvisi","meteo","personale","vault"];
+const VISTE=["home","guide","avvisi","meteo","personale","vault","stato"];
 function showView(v){
   VISTE.forEach(x=>$(x).hidden = x!==v);
   if(v==="guide") renderGuide();
   if(v==="avvisi"){ renderAvvisi(); segnaLetti(); }
   if(v==="meteo") renderMeteo(true);
   if(v==="personale") caricaPersonale();
+  if(v==="stato") caricaStato();
 }
 function showGuide(){ showView("guide"); }
 function backHome(){ showView("home"); renderAvvBanner(); requestAnimationFrame(fitTiles); }
@@ -1463,6 +1519,35 @@ async function savePersona(){
   catch(e){ $("pfErr").textContent="Nessuna connessione. Riprova."; }
   busy($("pfSave"),false);
 }
+/* ======================= STATO DEL SISTEMA ======================= */
+const fmtData=iso=>{ if(!iso) return "mai"; const d=new Date(iso); return d.toLocaleDateString("it-IT")+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}); };
+const riga=(st,nome,nota,sub)=>`<div class="st-row"><span class="sd s-${st}"></span><span class="nm">${esc(nome)}${sub?`<span class="sub">${sub}</span>`:""}</span><span class="nt">${nota||""}</span></div>`;
+async function caricaStato(backup){
+  const L=$("stList"), b=$("stRefresh"); b.disabled=true;
+  L.innerHTML=`<div class="empty">${backup?"Backup in corso…":"Controllo in corso: provo ad aprire tutte le app…"}</div>`;
+  try{
+    const r=await api(backup?"backupOra":"stato",{token:sess.token});
+    if(!r.ok){ if(r.codice==="SESSIONE") return sessioneScaduta(); L.innerHTML=`<div class="empty">${esc(r.errore||"Errore")}</div>`; return; }
+    const ko=r.app.filter(a=>a.stato==="ko").length, warn=r.app.filter(a=>a.stato==="warn").length;
+    let h=`<div class="st-sec">APP (${r.app.length}) · controllate ${fmtData(r.ora)}</div>`;
+    h+=r.app.map(a=>riga(a.stato,a.nome,a.stato==="ok"?"risponde":esc(a.nota))).join("");
+    if(r.controlli) h+=riga(r.controlli.letti?"ok":"ko","Numeri dei Controlli",r.controlli.letti?"letti":"non letti");
+    h+=`<div class="st-sec">BACKUP DEL FOGLIO</div>`;
+    const giorni=r.backup.ultimo?(Date.now()-new Date(r.backup.ultimo))/864e5:99;
+    h+=riga(giorni<8?"ok":"warn","Ultimo backup",fmtData(r.backup.ultimo),"Automatico ogni domenica notte, si tengono le ultime 8 copie."+(r.backup.fatto?"<br>✓ Fatto ora: "+esc(r.backup.fatto):""));
+    h+=`<div style="display:flex;gap:8px;margin:2px 0 6px"><button class="st-btn" onclick="caricaStato(true)">💾 Fai un backup ora</button>${r.backup.cartella?`<a class="st-btn" href="${esc(safeLink(r.backup.cartella))}" target="_blank" rel="noopener" style="text-decoration:none">📁 Apri la cartella</a>`:""}</div>`;
+    h+=`<div class="st-sec">GUIDE</div>`;
+    const pb=r.guide.problemi||[];
+    h+=riga(pb.length?"warn":"ok","Ultima sincronizzazione",fmtData(r.guide.ultimaSync), pb.length?`${pb.length} file da sistemare:`:"Tutti i file sono nel posto giusto.");
+    h+=pb.map(p=>riga("warn",p.file,"",esc(p.motivo)+(p.cartella?" · cartella "+esc(p.cartella):""))).join("");
+    h+=`<div class="st-sec">TELEGRAM</div>`;
+    h+=riga(r.telegram.regionale?"ok":"warn","Gruppo regionale",r.telegram.regionale?"configurato":"manca");
+    h+=riga(r.telegram.comando?"ok":"warn","Gruppo Comando CA",r.telegram.comando?"configurato":"manca");
+    L.innerHTML=h;
+    $("nStato").textContent = ko?`🔴 ${ko} app non rispondono`:(warn||pb.length?`🟠 da guardare`:"🟢 tutto ok");
+  }catch(e){ L.innerHTML=`<div class="empty">Nessuna connessione. Riprova.</div>`; }
+  finally{ b.disabled=false; }
+}
 async function syncGuide(){
   const b=$("gSyncBtn"); b.disabled=true; b.textContent="🔄 Sincronizzazione…";
   try{ const r=await api("sincronizzaGuide",{token:sess.token});
@@ -1535,7 +1620,7 @@ addEventListener("resize",()=>requestAnimationFrame(fitTiles));
 /* ======================= CONTROLLI PERIODICI (App Logistica) =======================
    La tessera "Controlli" e' quella il cui link e' l'app Logistica (/exec) con ?c=TUTTI.
    Il link sta solo nel foglio APP (non qui su GitHub). Si leggono solo nomi dei controlli e numeri. */
-let ctrl=null, ctrlTimer=null, ctrlSeq=0, ctrlOra=0, ctrlInCorso=false;
+let ctrl=null, ctrlTimer=null, ctrlOra=0, ctrlInCorso=false;
 function isCtrl(a){ return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?(?:[^#]*&)?(?:c|ctl)=TUTTI(?:&|#|$)/i.test(String(a&&a.link||"").trim()); }
 function ctrlApp(){ return (apps||[]).find(isCtrl); }
 function ctrlHtml(){
@@ -1574,15 +1659,6 @@ function ctrlPulisci(d){
   const cc=d.consumabili||{}, okL=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec(?:[?#][^\s"'<>]*)?$/i;
   const cons={totale:num(cc.totale), esauriti:num(cc.esauriti), sottoScorta:num(cc.sottoScorta), link: okL.test(String(cc.link||"").trim())?String(cc.link).trim():""};
   return {scaduti:num(d.scaduti), inScadenza:num(d.inScadenza), elenco, cons};
-}
-function ctrlJsonp_nonusata(url){
-  return new Promise((ok,ko)=>{
-    const cb="usarCtrl_"+Date.now()+"_"+(++ctrlSeq), s=document.createElement("script");
-    const fine=(f,v)=>{ clearTimeout(t); window[cb]=function(){}; s.remove(); f(v); };
-    const t=setTimeout(()=>fine(ko,new Error("tempo")),12000);
-    window[cb]=d=>fine(ok,d); s.onerror=()=>fine(ko,new Error("rete"));
-    s.src=url+"&callback="+cb; document.head.appendChild(s);
-  });
 }
 async function leggiControlli(){
   const a=ctrlApp();
@@ -1785,11 +1861,23 @@ async function start(){
     if(r.ok){ sess.dati=r; sess.quando=Date.now(); store.set(K_SESS,sess); showHome(""); }
     else if(r.codice==="SESSIONE"){ sessioneScaduta(); }
     else setStatus(r.errore||"");
-  }catch(e){
-    const t=new Date(sess.quando||Date.now());
-    setStatus("Offline · elenco del "+t.toLocaleDateString("it-IT")+" "+t.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));
-  }
+  }catch(e){ mostraOffline(); }
 }
+/* ---- senza rete: la suite si apre con i dati dell'ultimo accesso e si riallinea da sola ---- */
+function mostraOffline(){
+  const t=new Date(sess&&sess.quando||Date.now());
+  $("offBar").innerHTML=`📴 Senza rete · dati del ${t.toLocaleDateString("it-IT")} ${t.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}. Le app e le guide si aprono quando torna la connessione.`;
+  $("offBar").hidden=false; setStatus(""); requestAnimationFrame(fitTiles);
+}
+async function tornaOnline(){
+  if(!sess||!sess.token||$("offBar").hidden) return;
+  try{ const r=await api("sessione",{token:sess.token});
+    if(r.ok){ sess.dati=r; sess.quando=Date.now(); store.set(K_SESS,sess); $("offBar").hidden=true; showHome("Aggiornato ✓"); }
+    else if(r.codice==="SESSIONE") sessioneScaduta();
+  }catch(e){}
+}
+addEventListener("online",()=>setTimeout(tornaOnline,800));
+addEventListener("offline",()=>{ if(sess&&sess.token) mostraOffline(); });
 start();
 if("serviceWorker" in navigator && location.protocol==="https:"){
   try{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
