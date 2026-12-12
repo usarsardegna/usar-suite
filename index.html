@@ -787,7 +787,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.12.1",
+  VERSIONE: "2.12.2",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -875,7 +875,7 @@ function demoDb(){
 async function demoApi(q){
   await new Promise(r=>setTimeout(r,250));
   const db = demoDb(), save=()=>store.set("usarSuite.demo",db);
-  const resp = u => ({ok:true, token:"demo."+u.id, utente:{id:u.id,nome:u.nome}, nome:u.nome, qualifica:u.qualifica, admin:u.admin, apps:db.apps.filter(a=>demoCtrlOk(u)||!isCtrl(a)), guide:db.guide.filter(g=>!g.visibile||g.visibile==="Tutti"||u.admin||(g.visibile==="Logisti"&&u.logista)), avvisi:db.avvisi, meteo:db.meteo, telegram:{regionale:true,comando:true}});
+  const resp = u => ({ok:true, token:"demo."+u.id, utente:{id:u.id,nome:u.nome}, nome:u.nome, tessera:"VF0001", nomeEsteso:u.nome.split(" ").reverse().join(" "), qualifica:u.qualifica, admin:u.admin, apps:db.apps.filter(a=>demoCtrlOk(u)||!isCtrl(a)), guide:db.guide.filter(g=>!g.visibile||g.visibile==="Tutti"||u.admin||(g.visibile==="Logisti"&&u.logista)), avvisi:db.avvisi, meteo:db.meteo, telegram:{regionale:true,comando:true}});
   const daTok = t => db.utenti.find(u=>"demo."+u.id===t && u.pin);
   function demoCtrlOk(u){ const p=(db.pers||[]).find(x=>x.id===u.id); return u.admin || (p ? !!p.controlli : u.id==="U003"); }
   if(q.azione==="controlli"){ const u=daTok(q.token); if(!u) return {ok:false,codice:"SESSIONE"}; if(!demoCtrlOk(u)) return {ok:true,abilitato:false};
@@ -1113,7 +1113,7 @@ function render(){
     return `<button class="${g===gruppo?"on":""}" onclick="scegliGruppo('${g}')">${GR_ICO[g]} ${g}<span class="n">${n}</span>${d?`<span class="dot ${d}"></span>`:""}</button>`; }).join("");
   const vis=apps.map((a,i)=>i).filter(i=>!tabs||grOf(apps[i])===gruppo);
   let html = vis.map((i,k)=>{ const a=apps[i]; return `
-    <a class="tile" href="${esc(safeLink(a.link))}" target="_blank" rel="noopener" style="--c:${safeColor(a.colore)}" ${adminMode?'onclick="event.preventDefault()"':''}>
+    <a class="tile" href="${esc(safeLink(linkApp(a)))}" target="_blank" rel="noopener" style="--c:${safeColor(a.colore)}" ${adminMode?'onclick="event.preventDefault()"':''}>
       ${iconHtml(a.icona)}
       <div class="t">${esc(a.nome)}</div><div class="d">${esc(a.descrizione)}</div>${isCtrl(a)?ctrlHtml():""}${adminMode&&/^https:\/\/script\.google\.com\/.*\/dev(?:[?#]|$)/i.test(String(a.link).trim())?'<div class="warn">⚠️ link /dev: usa /exec</div>':""}
       <div class="tools">
@@ -1621,6 +1621,13 @@ addEventListener("resize",()=>requestAnimationFrame(fitTiles));
    La tessera "Controlli" e' quella il cui link e' l'app Logistica (/exec) con ?c=TUTTI.
    Il link sta solo nel foglio APP (non qui su GitHub). Si leggono solo nomi dei controlli e numeri. */
 let ctrl=null, ctrlTimer=null, ctrlOra=0, ctrlInCorso=false;
+/* v2.12.2: La mia posizione riceve nome e codice tessera VF dopo il # (restano nel telefono) */
+function linkApp(a){
+  const l=String(a&&a.link||"").trim();
+  if(adminMode||!/posizione\.html#/i.test(l)||!sess||!sess.dati) return l;
+  const d=sess.dati, cod=/^VF\d{4}$/.test(String(d.tessera||""))?d.tessera:"", n=String(d.nomeEsteso||"").trim();
+  return l+(cod?"&c="+encodeURIComponent(cod):"")+(n?"&n="+encodeURIComponent(n):"");
+}
 function isCtrl(a){ return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?(?:[^#]*&)?(?:c|ctl)=TUTTI(?:&|#|$)/i.test(String(a&&a.link||"").trim()); }
 function ctrlApp(){ return (apps||[]).find(isCtrl); }
 function ctrlHtml(){
