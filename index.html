@@ -544,7 +544,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
   <!-- ================= PERSONALE ================= -->
   <section id="personale" class="view" hidden>
     <div class="g-top"><button class="back" onclick="backHome()">← App</button><h2>👥 Personale</h2>
-      <button class="back" style="margin-left:auto" onclick="openPersona()">+ Aggiungi</button></div>
+      <button class="back" style="margin-left:auto" onclick="importaNuovi()">⬇ Importa nuovi</button><button class="back" onclick="openPersona()">+ Aggiungi</button></div>
     <div class="g-search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <input id="pq" type="text" placeholder="Cerca nome o qualifica…" autocomplete="off">
@@ -742,6 +742,18 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
   </div>
 </div>
 
+<!-- IMPORTA DAL FOGLIO MADRE -->
+<div class="modal" id="impM">
+  <div class="sheet">
+    <h2>⬇ Importa nuovi</h2>
+    <div class="hint" id="imFonte"></div>
+    <div id="imList" style="max-height:46vh;overflow:auto;margin:8px 0"></div>
+    <div class="err" id="imErr"></div>
+    <button class="btn" id="imSave" onclick="confermaImporta()">Aggiungi</button>
+    <button class="btn sec" onclick="closeModal('impM')">Annulla</button>
+  </div>
+</div>
+
 <!-- MODULO PERSONA -->
 <div class="modal" id="persM">
   <div class="sheet">
@@ -787,7 +799,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.12.2",
+  VERSIONE: "2.12.4",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -921,6 +933,8 @@ async function demoApi(q){
     guide:{ultimaSync:new Date(Date.now()-20*6e4).toISOString(), problemi:[{file:"Guida_Operatore.pdf",motivo:'app non riconosciuta: usa "NOME APP - Tipo - Titolo.pdf"',cartella:"TUTTI"},{file:"SGO USAR - Guida uso - Guida.pdf",motivo:"fuori dalle cartelle TUTTI / LOGISTI / SOLO ADMIN"}]},
     telegram:{regionale:true,comando:true}}; }
   if(q.azione==="sincronizzaGuide"){ save(); return {ok:true, apps:db.apps, guide:db.guide, avvisi:db.avvisi, esito:"sync: nuove 0 · aggiornate 0 · tolte 0"}; }
+  if(q.azione==="importaAnteprima") return {ok:true,anteprima:true,fonte:"MO.USAR-M SAR 01 › ELENCO PERSONALE",totaleMadre:98,nuovi:db.importati?[]:[{cognome:"PORCU",nome:"GIANNI",qualifica:"DIR"},{cognome:"DESSÌ",nome:"LUCA",qualifica:"CS"}]};
+  let demoImp=0; if(q.azione==="importaConferma"){ db.importati=true; db.daImportare=q.lista; q.azione="personale"; }
   if(["personale","aggiornaPersona","azzeraPin","aggiungiPersona"].includes(q.azione)){
     db.pers = db.pers || [
       {id:"U001",nome:"Rossi Mario",qualifica:"Referente suite",attivo:true,admin:true,logista:false,registrato:true,ultimo:new Date().toISOString().slice(0,16),io:true},
@@ -929,11 +943,12 @@ async function demoApi(q){
       {id:"U004",nome:"Pinna Antonio",qualifica:"Logista",attivo:true,admin:false,logista:true,controlli:true,registrato:true,ultimo:new Date(Date.now()-50*36e5).toISOString().slice(0,16)},
       {id:"U005",nome:"Melis Francesca",qualifica:"Vigile del Fuoco",attivo:true,admin:false,logista:false,registrato:false,ultimo:""},
       {id:"U006",nome:"Usai Paolo",qualifica:"Vigile del Fuoco",attivo:false,admin:false,logista:false,registrato:true,ultimo:""}];
+    if(db.daImportare){ db.daImportare.forEach(x=>{ const c=w=>w.charAt(0)+w.slice(1).toLowerCase(); db.pers.push({id:"U"+(db.pers.length+1).toString().padStart(3,"0"),nome:c(x.cognome)+" "+c(x.nome),qualifica:"",attivo:true,admin:false,logista:false,registrato:false,ultimo:""}); demoImp++; }); db.daImportare=null; }
     const P=db.pers.find(x=>x.id===q.id);
     if(q.azione==="aggiornaPersona"&&P) P[q.campo]=q.valore;
     if(q.azione==="azzeraPin"&&P) P.registrato=false;
     if(q.azione==="aggiungiPersona") db.pers.push({id:"U"+(db.pers.length+1).toString().padStart(3,"0"),nome:q.cognome+" "+q.nome,qualifica:q.qualifica,attivo:true,admin:q.admin,logista:q.logista,controlli:q.controlli,registrato:false,ultimo:""});
-    save(); return {ok:true, persone:db.pers.slice().sort((a,b)=>a.nome.localeCompare(b.nome))};
+    save(); return {ok:true, importati:demoImp, persone:db.pers.slice().sort((a,b)=>a.nome.localeCompare(b.nome))};
   }
   save(); return {ok:true, apps:db.apps, guide:db.guide, avvisi:db.avvisi, esito:q.canale?"telegram_ok":""};
 }
@@ -1508,6 +1523,29 @@ function askAzzera(id){
   $("askOk").onclick=async()=>{ closeModal("askM");
     try{ const r=await api("azzeraPin",{token:sess.token,id}); gestisciPers(r); if(r.ok) setStatus("PIN azzerato ✓"); }catch(e){ setStatus("Nessuna connessione"); } };
   openModal("askM");
+}
+/* v2.12.4: importa dal foglio madre (solo chi manca, con anteprima) */
+let imNuovi=[];
+async function importaNuovi(){
+  $("imFonte").textContent="Leggo il foglio madre…"; $("imList").innerHTML=""; $("imErr").textContent=""; $("imSave").hidden=true; openModal("impM");
+  try{ const r=await api("importaAnteprima",{token:sess.token});
+    if(!r.ok){ if(r.codice==="SESSIONE") return sessioneScaduta(); $("imFonte").textContent=""; $("imErr").textContent=r.errore||"Errore"; return; }
+    imNuovi=r.nuovi||[];
+    $("imFonte").innerHTML=`Fonte: <b>${esc(r.fonte)}</b> · ${r.totaleMadre} persone. Nessuno di quelli già presenti viene toccato.`;
+    if(!imNuovi.length){ $("imList").innerHTML='<div class="g-empty">✅ Nessuno da aggiungere: la suite è allineata al foglio madre.</div>'; return; }
+    $("imList").innerHTML=`<div style="margin-bottom:6px"><b>${imNuovi.length}</b> da aggiungere (togli la spunta a chi non vuoi):</div>`+
+      imNuovi.map((p,i)=>`<label class="check"><input type="checkbox" id="im${i}" checked> ${esc(p.cognome+" "+p.nome)}${p.qualifica?` <span style="opacity:.6">· ${esc(p.qualifica)}</span>`:""}</label>`).join("");
+    $("imSave").textContent="Aggiungi "+imNuovi.length; $("imSave").hidden=false;
+  }catch(e){ $("imFonte").textContent=""; $("imErr").textContent="Nessuna connessione. Riprova."; }
+}
+async function confermaImporta(){
+  const lista=imNuovi.filter((p,i)=>$("im"+i)&&$("im"+i).checked).map(p=>({cognome:p.cognome,nome:p.nome}));
+  if(!lista.length){ $("imErr").textContent="Nessuno selezionato"; return; }
+  busy($("imSave"),true);
+  try{ const r=await api("importaConferma",{token:sess.token,lista});
+    if(r.ok){ closeModal("impM"); gestisciPers(r); setStatus("Aggiunti "+(r.importati||0)+" ✓ — entrano con il codice squadra e creano il PIN"); } else $("imErr").textContent=r.errore||"Errore"; }
+  catch(e){ $("imErr").textContent="Nessuna connessione. Riprova."; }
+  busy($("imSave"),false);
 }
 function openPersona(){ ["pfCog","pfNom","pfQua"].forEach(i=>$(i).value=""); $("pfLog").checked=false; $("pfCtr").checked=false; $("pfAdm").checked=false; $("pfErr").textContent=""; openModal("persM"); }
 async function savePersona(){
