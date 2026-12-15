@@ -33,6 +33,34 @@ button{cursor:pointer}
 @media (min-width:900px){ .wrap{max-width:980px} }
 [hidden]{display:none!important}
 
+/* ===== v2.12.5: COMPUTER, tutto in una schermata ===== */
+@media (min-width:900px){
+  body:not(.admin):not(.scorre) #home{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:14px;
+    grid-template-rows:auto auto auto auto auto auto minmax(0,1fr) auto;align-content:stretch}
+  body:not(.admin):not(.scorre) #home > *{grid-column:1 / -1}
+  body:not(.admin):not(.scorre) #offBar{grid-row:1}
+  body:not(.admin):not(.scorre) #ctrlBanner{grid-row:2}
+  body:not(.admin):not(.scorre) #home .hero{grid-column:1;grid-row:3 / span 2;align-self:stretch}
+  body:not(.admin):not(.scorre) #avvBanner{grid-column:2;grid-row:3;margin-top:clamp(8px,2vh,16px);align-self:stretch}
+  body:not(.admin):not(.scorre) #home .guide-strip{grid-column:2;grid-row:4;margin-bottom:clamp(8px,1.6vh,14px);align-self:stretch}
+  body:not(.admin):not(.scorre) #home.senza-avv .guide-strip{grid-row:3 / span 2;margin-top:clamp(8px,2vh,16px)}
+  body:not(.admin):not(.scorre) #secApps{grid-row:5}
+  body:not(.admin):not(.scorre) #grTabs{grid-row:6}
+  body:not(.admin):not(.scorre) #grid{grid-row:7}
+  body:not(.admin):not(.scorre) #status{grid-row:8}
+}
+@media (min-width:1200px){ .wrap{max-width:1140px} }
+/* tessere "a riga" (icona a sinistra, nome a destra) quando lo schermo è basso */
+.grid.rig .tile{display:grid;grid-template-columns:var(--ico) minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:2px;
+  align-content:center;justify-items:start;text-align:left;padding:6px 12px 6px 12px}
+.grid.rig .tile .ico{grid-row:1 / span 2;align-self:center}
+.grid.rig .tile .t,.grid.rig .tile .st{grid-column:2}
+.grid.rig .tile .d{display:none}
+.grid.rig .tile .t{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.15;padding-right:26px}
+.grid.rig .tile .st{font-size:11px}
+.grid.rig .pall{top:6px;right:8px;min-width:22px;height:22px;line-height:22px;font-size:12.5px;padding:0 6px}
+.grid.rig .ico.img::before{inset:-12%}
+
 /* ===== INTESTAZIONE ===== */
 header{background:rgba(27,35,46,.92);backdrop-filter:blur(8px);border-bottom:3px solid var(--red);
   padding:calc(8px + env(safe-area-inset-top)) 0 8px;flex-shrink:0}
@@ -318,7 +346,7 @@ body.admin .g-sync{display:block}
 @media (min-width:900px){
   .mt-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:stretch}
   .mt-col2 .mt-acts{margin-top:10px}
-  #meteo .mt-map{flex:1;height:auto;min-height:380px}
+  #meteo .mt-map{flex:1;height:auto;min-height:220px}
   #meteo .mt-comp{width:140px;height:140px}
 }
 @media (max-width:400px){
@@ -350,6 +378,14 @@ body.admin .g-sync{display:block}
 .mt-hr .a{display:inline-block;color:#4a9cf0;font-size:16px;font-weight:800}
 .mt-hr .w{font-weight:800;font-size:14px}
 .mt-hr .p{color:#6cb6ff}
+
+@media (min-width:900px) and (max-height:820px){
+  #meteo .mt-hr{padding:4px 3px;line-height:1.25}
+  #meteo .mt-hr .i{font-size:20px;line-height:1.1}
+  #meteo .mt-comp{width:118px;height:118px}
+  #meteo .mt-card{padding:6px 9px}
+  #meteo .mt-sky{padding:6px 12px;margin-bottom:8px}
+}
 .mt-hr.warn{border-color:#f2a900} .mt-hr.warn .w{color:#f2a900}
 /* ===== TESSERE ADATTIVE ===== */
 .grid{--ico:92px}
@@ -799,7 +835,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.12.4",
+  VERSIONE: "2.12.5",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -1619,7 +1655,7 @@ $("fFile").addEventListener("change", e=>{
 function fitTiles(){
   const g=$("grid"); if(!g || $("home").hidden) return;
   const B=document.body;
-  g.style.removeProperty("--ico"); g.style.removeProperty("grid-auto-rows"); g.style.removeProperty("grid-template-columns"); g.classList.remove("nodesc","c3");
+  g.style.removeProperty("--ico"); g.style.removeProperty("grid-auto-rows"); g.style.removeProperty("grid-template-columns"); g.classList.remove("nodesc","c3","rig"); g.style.removeProperty("overflow-y");
   B.classList.remove("scorre");
   // gestione: la pagina scorre tutta insieme (niente riquadro con barra interna)
   if(adminMode){ B.classList.add("scorre"); return; }
@@ -1627,6 +1663,7 @@ function fitTiles(){
   const gap=12, H=g.clientHeight-6, perDi=c=>{ const r=Math.ceil(n/c); return Math.floor((H-gap*(r-1))/r); };
   const st=g.querySelector(".st")?18:0;
   let cols=getComputedStyle(g).gridTemplateColumns.split(" ").length||2;
+  $("home").classList.toggle("senza-avv",$("avvBanner").hidden);
   if(innerWidth>=700){
     // computer e tablet: con tante app aggiungo colonne (fino a 6) finché le tessere stanno tutte nello schermo
     const W=g.clientWidth, base=cols;
@@ -1636,10 +1673,20 @@ function fitTiles(){
     }
     if(cols!==base) g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
     const per=perDi(cols);
-    if(per<100){ B.classList.add("scorre"); g.style.gridAutoRows="170px"; g.style.setProperty("--ico",(170-96-st)+"px"); g.classList.add("nodesc"); return; }
-    const h=Math.min(per,250); g.style.gridAutoRows=h+"px";
-    const conDesc=h>=170;
-    g.style.setProperty("--ico",Math.max(48,Math.min(112,h-(conDesc?96:56)-st))+"px"); g.classList.toggle("nodesc",!conDesc);
+    if(per>=100){
+      const h=Math.min(per,250); g.style.gridAutoRows=h+"px";
+      const conDesc=h>=170;
+      g.style.setProperty("--ico",Math.max(48,Math.min(112,h-(conDesc?96:56)-st))+"px"); g.classList.toggle("nodesc",!conDesc);
+      return;
+    }
+    // v2.12.5 schermo basso (computer): tessere a riga, sempre tutte visibili, la pagina non scorre
+    const maxC=Math.max(2,Math.min(6,Math.floor((W+gap)/(190+gap))));
+    let c2=Math.min(3,maxC); while(c2<maxC && perDi(c2)<64) c2++;
+    g.classList.add("rig"); g.style.gridTemplateColumns=`repeat(${c2},minmax(0,1fr))`;
+    let h2=Math.min(96,perDi(c2));
+    if(h2<52){ h2=52; g.style.overflowY="auto"; } else g.style.removeProperty("overflow-y");   // finestra minuscola: scorrono solo le tessere
+    g.style.gridAutoRows=h2+"px";
+    g.style.setProperty("--ico",Math.max(34,Math.min(64,h2-14))+"px");
     return;
   }
   // telefono: tutto in una schermata
