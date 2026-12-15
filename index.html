@@ -50,6 +50,24 @@ button{cursor:pointer}
   body:not(.admin):not(.scorre) #status{grid-row:8}
 }
 @media (min-width:1200px){ .wrap{max-width:1140px} }
+
+/* v2.12.5: guide su computer, elenco app a sinistra (si scorre con la rotella), guide a destra */
+@media (min-width:900px){
+  #guide:not([hidden]){display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);column-gap:16px}
+  #guide > .g-top,#guide > .g-search{grid-column:1 / -1}
+  #guide > #gApps{grid-column:1;grid-row:3 / span 2;flex-direction:column;overflow-x:hidden;overflow-y:auto;margin:0 0 10px;padding:0 6px 4px 0;
+    scrollbar-width:thin;scrollbar-color:var(--line) transparent;min-height:0;gap:6px}
+  #guide > #gApps::-webkit-scrollbar{display:block;width:8px}
+  #guide > #gApps::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+  #guide > #gApps .chip{width:100%;border-radius:12px;padding:8px 12px 8px 8px;font-size:14px}
+  #guide > #gApps .chip.noimg{padding-left:12px}
+  #guide > #gApps .chip .n{margin-left:auto}
+  #guide > #gApps .chip:hover:not(.on){border-color:var(--amber)}
+  #guide > .g-bar{grid-column:2;grid-row:3}
+  #guide > .g-bar .chips{flex-wrap:wrap;overflow:visible}
+  #guide > .g-list{grid-column:2;grid-row:4;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-right:4px}
+  #guide .g-item:hover{border-color:var(--amber)}
+}
 /* tessere "a riga" (icona a sinistra, nome a destra) quando lo schermo è basso */
 .grid.rig .tile{display:grid;grid-template-columns:var(--ico) minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:2px;
   align-content:center;justify-items:start;text-align:left;padding:6px 12px 6px 12px}
