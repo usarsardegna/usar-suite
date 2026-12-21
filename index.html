@@ -92,6 +92,9 @@ header{background:rgba(27,35,46,.92);backdrop-filter:blur(8px);border-bottom:3px
 .hdr-btn{background:var(--panel2);border:1px solid var(--line);width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .hdr-btn svg{width:19px;height:19px}
 .hdr-btn.on{background:var(--amber);color:#1b232e;border-color:var(--amber)}
+.hdr-btn.gira svg{animation:gira .8s linear infinite} @keyframes gira{to{transform:rotate(360deg)}}
+.tg3 button.on.ntf{background:#7c4dff;border-color:#7c4dff}
+.pall.n{background:#e8384f}
 
 /* ===== ACCESSO ===== */
 .auth{padding-top:clamp(10px,3vh,26px);max-width:560px;width:100%;margin:0 auto}
@@ -508,6 +511,9 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
       <button class="hdr-btn" onclick="openModal('info')" aria-label="Informazioni">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/></svg>
       </button>
+      <button class="hdr-btn" id="btnAgg" onclick="aggiornaOra()" aria-label="Aggiorna" title="Aggiorna" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
       <button class="hdr-btn" id="btnAdmin" onclick="toggleAdmin()" aria-label="Gestione" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
       </button>
@@ -705,6 +711,12 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
     <input class="in" id="fLink" inputmode="url" placeholder="https://...">
     <label>Sezione</label>
     <div class="seg" id="fGr"></div>
+    <label>Indirizzo pallino (facoltativo)</label>
+    <input class="in" id="fPal" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec?api=riepilogo">
+    <div id="fSpuBox" hidden>
+      <label>Spunta notifiche (chi vede il pallino: la scegli in Personale)</label>
+      <input class="in" id="fSpu" maxlength="20" placeholder="es. DPI → spunta «NOTIFICHE DPI»">
+    </div>
     <label>Icona</label>
     <div class="picker" id="fIcons"></div>
     <button class="up-btn" type="button" onclick="$('fFile').click()">🖼️ Carica icona personalizzata (PNG/JPG)</button>
@@ -853,7 +865,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.12.5",
+  VERSIONE: "2.13.0",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -946,6 +958,8 @@ async function demoApi(q){
   function demoCtrlOk(u){ const p=(db.pers||[]).find(x=>x.id===u.id); return u.admin || (p ? !!p.controlli : u.id==="U003"); }
   if(q.azione==="controlli"){ const u=daTok(q.token); if(!u) return {ok:false,codice:"SESSIONE"}; if(!demoCtrlOk(u)) return {ok:true,abilitato:false};
     return {ok:true,abilitato:true,dati:{consumabili:{totale:3,esauriti:1,sottoScorta:2,link:"https://script.google.com/macros/s/DEMO/exec?cons=1"},scaduti:2,inScadenza:3,inRegola:5,elenco:[{nome:"Controllo DUCATO",stato:"SCADUTO"},{nome:"Batterie in carica",stato:"SCADUTO"},{nome:"Radio cariche",stato:"IN SCADENZA"}]}}; }
+  if(q.azione==="notifiche"){ const u=daTok(q.token); if(!u) return {ok:false,codice:"SESSIONE"}; const p=(db.pers||[]).find(x=>x.id===u.id);
+    const num={}; db.apps.forEach(a=>{ if(a.pallino && (p ? p.notifiche&&p.notifiche[a.spunta] : u.admin)) num[a.id]=5; }); return {ok:true,numeri:num}; }
   const cod = () => String(q.codice||"").trim().toUpperCase()===db.codice;
   switch(q.azione){
     case "nomi": return cod() ? {ok:true, utenti:db.utenti.map(u=>({id:u.id,nome:u.nome,registrato:!!u.pin}))} : {ok:false,errore:"Codice squadra errato"};
@@ -959,7 +973,7 @@ async function demoApi(q){
     case "cambiaPin": { const u=daTok(q.token); if(!u||u.pin!==q.vecchio) return {ok:false,errore:"PIN attuale errato"}; u.pin=q.nuovo; save(); return resp(u); }
   }
   const u=daTok(q.token); if(!u||!u.admin) return {ok:false,errore:"Non abilitato"};
-  if(q.azione==="salva"){ const a=q.app; if(a.id) db.apps=db.apps.map(x=>x.id===a.id?Object.assign({},x,a):x); else {a.id="APP"+Date.now(); db.apps.push(a);} }
+  if(q.azione==="salva"){ const a=q.app; a.spunta=a.pallino?(/^NOTIFICHE\s/i.test(a.spunta)?a.spunta:"NOTIFICHE "+a.spunta).toUpperCase():""; if(a.id) db.apps=db.apps.map(x=>x.id===a.id?Object.assign({},x,a):x); else {a.id="APP"+Date.now(); db.apps.push(a);} }
   if(q.azione==="elimina") db.apps=db.apps.filter(x=>x.id!==q.id);
   if(q.azione==="ordina") db.apps=q.ordine.map(id=>db.apps.find(x=>x.id===id)).filter(Boolean);
   if(q.azione==="salvaGuida"){ const g=q.guida; g.aggiornata=new Date().toISOString().slice(0,10);
@@ -999,10 +1013,10 @@ async function demoApi(q){
       {id:"U006",nome:"Usai Paolo",qualifica:"Vigile del Fuoco",attivo:false,admin:false,logista:false,registrato:true,ultimo:""}];
     if(db.daImportare){ db.daImportare.forEach(x=>{ const c=w=>w.charAt(0)+w.slice(1).toLowerCase(); db.pers.push({id:"U"+(db.pers.length+1).toString().padStart(3,"0"),nome:c(x.cognome)+" "+c(x.nome),qualifica:"",attivo:true,admin:false,logista:false,registrato:false,ultimo:""}); demoImp++; }); db.daImportare=null; }
     const P=db.pers.find(x=>x.id===q.id);
-    if(q.azione==="aggiornaPersona"&&P) P[q.campo]=q.valore;
+    if(q.azione==="aggiornaPersona"&&P){ if(/^NOTIFICHE\s/.test(q.campo)) P.notifiche=Object.assign({},P.notifiche,{[q.campo]:q.valore}); else P[q.campo]=q.valore; }
     if(q.azione==="azzeraPin"&&P) P.registrato=false;
     if(q.azione==="aggiungiPersona") db.pers.push({id:"U"+(db.pers.length+1).toString().padStart(3,"0"),nome:q.cognome+" "+q.nome,qualifica:q.qualifica,attivo:true,admin:q.admin,logista:q.logista,controlli:q.controlli,registrato:false,ultimo:""});
-    save(); return {ok:true, importati:demoImp, persone:db.pers.slice().sort((a,b)=>a.nome.localeCompare(b.nome))};
+    save(); return {ok:true, importati:demoImp, persone:db.pers.slice().sort((a,b)=>a.nome.localeCompare(b.nome)), spunte:db.apps.filter(a=>a.pallino&&a.spunta).map(a=>({nome:a.spunta,app:a.nome}))};
   }
   save(); return {ok:true, apps:db.apps, guide:db.guide, avvisi:db.avvisi, esito:q.canale?"telegram_ok":""};
 }
@@ -1125,7 +1139,7 @@ function entra(r){
 }
 function logout(){
   if(sess) api("esci",{token:sess.token}).catch(()=>{});
-  sess=null; ctrl=null; gruppo="Operative"; store.del(K_SESS); adminMode=false; document.body.classList.remove("admin");
+  sess=null; ctrl=null; notif={}; gruppo="Operative"; store.del(K_SESS); adminMode=false; document.body.classList.remove("admin"); $("btnAgg").hidden=true;
   showAuth();
 }
 
@@ -1169,7 +1183,8 @@ function showHome(statusTxt){
   apps = d.apps||[];
   $("btnAdmin").hidden = !d.admin;
   VISTE.forEach(x=>$(x).hidden = x!=="home");
-  render(); aggiornaStrip(); renderAvvBanner(); renderCtrlBanner(); leggiControlli(); caricaMeteo(); aggiornaPosizioneAuto(); setStatus(statusTxt);
+  $("btnAgg").hidden=false;
+  render(); aggiornaStrip(); renderAvvBanner(); renderCtrlBanner(); leggiControlli(); leggiNotifiche(); caricaMeteo(); aggiornaPosizioneAuto(); setStatus(statusTxt);
   popupUrgente();
 }
 function render(){
@@ -1184,7 +1199,7 @@ function render(){
   let html = vis.map((i,k)=>{ const a=apps[i]; return `
     <a class="tile" href="${esc(safeLink(linkApp(a)))}" target="_blank" rel="noopener" style="--c:${safeColor(a.colore)}" ${adminMode?'onclick="event.preventDefault()"':''}>
       ${iconHtml(a.icona)}
-      <div class="t">${esc(a.nome)}</div><div class="d">${esc(a.descrizione)}</div>${isCtrl(a)?ctrlHtml():""}${adminMode&&/^https:\/\/script\.google\.com\/.*\/dev(?:[?#]|$)/i.test(String(a.link).trim())?'<div class="warn">⚠️ link /dev: usa /exec</div>':""}
+      ${!adminMode&&notif[a.id]>0?`<span class="pall n">${notif[a.id]>99?"99+":notif[a.id]}</span>`:""}<div class="t">${esc(a.nome)}</div><div class="d">${esc(a.descrizione)}</div>${isCtrl(a)?ctrlHtml():""}${adminMode&&a.pallino?`<div class="st">🔔 pallino · ${esc(String(a.spunta||"").replace(/^NOTIFICHE\s+/i,""))}</div>`:""}${adminMode&&/^https:\/\/script\.google\.com\/.*\/dev(?:[?#]|$)/i.test(String(a.link).trim())?'<div class="warn">⚠️ link /dev: usa /exec</div>':""}
       <div class="tools">
         <button onclick="move(${i},-1)" aria-label="Sposta prima" ${k===0?'disabled':''}>◀</button>
         <button onclick="openForm(${i})" aria-label="Modifica">✎</button>
@@ -1204,6 +1219,7 @@ function grOf(a){ return String(a&&a.gruppo||"").trim().toLowerCase().startsWith
 function conGruppi(){ return apps.some(a=>grOf(a)==="Gestionali") && apps.some(a=>grOf(a)==="Operative"); }
 function scegliGruppo(g){ if(g===gruppo) return; gruppo=g; render(); }
 function puntoGruppo(g){   // pallino sulla linguetta chiusa se dentro c'e' un controllo da guardare
+  if(apps.some(x=>grOf(x)===g && notif[x.id]>0)) return "r";
   if(!ctrl) return "";
   const a=apps.find(x=>isCtrl(x)&&grOf(x)===g); if(!a) return "";
   const c=ctrl.cons||{};
@@ -1221,6 +1237,7 @@ function openForm(i){
   const a = i>=0 ? apps[i] : {nome:"",descrizione:"",link:"",icona:"app",colore:COLORS[0]};
   $("formTitle").textContent = i>=0 ? "Modifica app" : "Nuova app";
   $("fNome").value=a.nome; $("fDesc").value=a.descrizione; $("fLink").value=a.link;
+  $("fPal").value=a.pallino||""; $("fSpu").value=String(a.spunta||"").replace(/^NOTIFICHE\s+/i,""); $("fSpuBox").hidden=!$("fPal").value.trim();
   fIcon = (ICONS[a.icona]||isImg(a.icona))?a.icona:"app"; fColor=safeColor(a.colore);
   fGruppo = i>=0 ? grOf(a) : (conGruppi()?gruppo:"Operative");
   $("fErr").textContent=""; drawPickers(); openModal("formM");
@@ -1238,6 +1255,8 @@ $("fIcons").onclick=e=>{ const b=e.target.closest("[data-ic]"); if(b){ fIcon=b.d
 $("fGr").onclick=e=>{ const b=e.target.closest("[data-g]"); if(b){ fGruppo=b.dataset.g; drawPickers(); } };
 $("fColors").onclick=e=>{ const b=e.target.closest("[data-c]"); if(b){ fColor=b.dataset.c; drawPickers(); } };
 ["fNome","fDesc"].forEach(id=>$(id).addEventListener("input",drawPickers));
+$("fPal").addEventListener("input",()=>{ const on=!!$("fPal").value.trim(); $("fSpuBox").hidden=!on;
+  if(on && !$("fSpu").value.trim()) $("fSpu").value=($("fNome").value.trim().replace(/^USAR[\s-]*/i,"")||"app").toUpperCase(); });
 
 async function saveForm(){
   const nome=$("fNome").value.trim(), descrizione=$("fDesc").value.trim();
@@ -1245,7 +1264,10 @@ async function saveForm(){
   if(!nome){ $("fErr").textContent="Scrivi il nome dell'app"; return; }
   if(link && !/^https?:\/\//i.test(link)) link="https://"+link;
   if(!/^https:\/\/[^\s.]+\.[^\s]+$/i.test(link)){ $("fErr").textContent="Il link non è valido (deve iniziare con https://)"; return; }
-  const app={nome,descrizione,link,icona:fIcon,colore:fColor,gruppo:fGruppo};
+  const pallino=$("fPal").value.trim(), spunta=$("fSpu").value.trim();
+  if(pallino && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec(?:\?[^\s"'<>#]*)?$/i.test(pallino)){ $("fErr").textContent="Indirizzo pallino non valido: deve essere un link https://script.google.com/macros/s/.../exec?..."; return; }
+  if(pallino && !spunta){ $("fErr").textContent="Scrivi il nome della spunta notifiche (es. DPI)"; return; }
+  const app={nome,descrizione,link,icona:fIcon,colore:fColor,gruppo:fGruppo,pallino,spunta:pallino?spunta:""};
   if(editIdx>=0) app.id=apps[editIdx].id;
   busy($("fSave"),true); $("fErr").textContent="";
   try{
@@ -1534,8 +1556,9 @@ async function caricaPersonale(){
   try{ const r=await api("personale",{token:sess.token}); gestisciPers(r); }
   catch(e){ $("pList").innerHTML='<div class="g-empty">Nessuna connessione.</div>'; }
 }
+let pSpunte=[];   // v2.13: spunte notifiche delle app (es. NOTIFICHE DPI)
 function gestisciPers(r){
-  if(r.ok){ persone=r.persone; renderPersonale(); aggiornaPersStrip(); }
+  if(r.ok){ persone=r.persone; pSpunte=Array.isArray(r.spunte)?r.spunte:[]; renderPersonale(); aggiornaPersStrip(); }
   else if(r.codice==="SESSIONE") sessioneScaduta();
   else { setStatus(r.errore||"Errore"); renderPersonale(); }
 }
@@ -1547,7 +1570,7 @@ function aggiornaPersStrip(){
 function renderPersonale(){
   const q=norm($("pq").value.trim());
   const conta=k=>persone.filter(p=>filtroP(p,k)).length;
-  $("pFil").innerHTML=PFIL.map(([k,t])=>`<button class="chip noimg ${pFiltro===k?"on":""}" data-f="${k}">${t} <span class="n">${conta(k)}</span></button>`).join("");
+  $("pFil").innerHTML=PFIL.concat(pSpunte.map(sp=>["n:"+sp.nome,"🔔 "+sp.nome.replace(/^NOTIFICHE\s+/,"")])).map(([k,t])=>`<button class="chip noimg ${pFiltro===k?"on":""}" data-f="${k}">${t} <span class="n">${conta(k)}</span></button>`).join("");
   const list=persone.filter(p=>filtroP(p,pFiltro)).filter(p=>!q||norm(p.nome+" "+p.qualifica).includes(q));
   $("pList").innerHTML = list.length ? list.map(p=>`
     <div class="prow ${p.attivo?"":"off"}">
@@ -1558,15 +1581,17 @@ function renderPersonale(){
         <button class="att ${p.attivo?"on":""}" onclick="setPers('${p.id}','attivo',${!p.attivo})" ${p.io?"disabled":""} title="Attivo">ATT</button>
         <button class="lgs ${p.logista?"on":""}" onclick="setPers('${p.id}','logista',${!p.logista})" title="Logista">LOG</button>
         <button class="ctr ${p.controlli?"on":""}" onclick="setPers('${p.id}','controlli',${!p.controlli})" title="Vede i Controlli">CTR</button>
+        ${pSpunte.map(sp=>{ const on=!!(p.notifiche&&p.notifiche[sp.nome]); return `<button class="ntf ${on?"on":""}" onclick="setPers('${p.id}','${esc(sp.nome)}',${!on})" title="Vede il pallino di ${esc(sp.app)}">🔔${esc(sp.nome.replace(/^NOTIFICHE\s+/,"").slice(0,4))}</button>`; }).join("")}
         <button class="adm ${p.admin?"on":""}" onclick="setPers('${p.id}','admin',${!p.admin})" ${p.io?"disabled":""} title="Admin">ADM</button>
         <button class="key" onclick="askAzzera('${p.id}')" ${p.registrato?"":"disabled"} title="Azzera PIN">🔑</button>
       </div></div>`).join("") : '<div class="g-empty">Nessuna persona.</div>';
 }
-function filtroP(p,k){ return k==="tutti"?p.attivo : k==="mai"?(p.attivo&&!p.registrato) : k==="adm"?p.admin : k==="lgs"?p.logista : k==="ctr"?p.controlli : !p.attivo; }
+function filtroP(p,k){ if(k.indexOf("n:")===0) return p.attivo && !!(p.notifiche&&p.notifiche[k.slice(2)]); return k==="tutti"?p.attivo : k==="mai"?(p.attivo&&!p.registrato) : k==="adm"?p.admin : k==="lgs"?p.logista : k==="ctr"?p.controlli : !p.attivo; }
 $("pFil").onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ pFiltro=b.dataset.f; renderPersonale(); } };
 $("pq").addEventListener("input",renderPersonale);
 async function setPers(id,campo,valore){
-  const p=persone.find(x=>x.id===id); if(p){ p[campo]=valore; renderPersonale(); }
+  const p=persone.find(x=>x.id===id);
+  if(p){ if(/^NOTIFICHE\s/.test(campo)){ p.notifiche=Object.assign({},p.notifiche,{[campo]:valore}); } else p[campo]=valore; renderPersonale(); }
   try{ const r=await api("aggiornaPersona",{token:sess.token,id,campo,valore}); gestisciPers(r); if(r.ok) setStatus("Salvato ✓"); }
   catch(e){ setStatus("Nessuna connessione"); caricaPersonale(); }
 }
@@ -1786,6 +1811,30 @@ async function leggiControlli(){
 }
 ctrlTimer=setInterval(()=>{ if(sess && document.visibilityState==="visible") leggiControlli(); }, 5*60000);
 document.addEventListener("visibilitychange",()=>{ if(sess && document.visibilityState==="visible" && Date.now()-ctrlOra>5*60000) leggiControlli(); });
+
+/* ======================= v2.13 PALLINI DELLE APP ======================= */
+// numeri letti dal server della suite, solo per le app di cui hai la spunta "NOTIFICHE ..."; si aggiornano all'apertura e col tasto Aggiorna
+let notif={}, notifInCorso=false;
+async function leggiNotifiche(){
+  if(!sess||notifInCorso) return; notifInCorso=true;
+  let n={};
+  try{ const r=await api("notifiche",{token:sess.token});
+    if(r && r.ok && r.numeri && typeof r.numeri==="object") Object.keys(r.numeri).forEach(k=>{ const v=Math.floor(Number(r.numeri[k])); if(v>0) n[k]=v; });
+    else if(r && r.codice==="SESSIONE"){ notifInCorso=false; return sessioneScaduta(); }
+  }catch(e){ n=notif; }                                  // senza rete tengo i numeri di prima
+  notifInCorso=false; if(!sess) return;
+  notif=n; render();
+}
+async function aggiornaOra(){
+  if(!sess||!sess.token) return;
+  const b=$("btnAgg"); b.classList.add("gira"); b.disabled=true;
+  try{ const r=await api("sessione",{token:sess.token});
+    if(r.ok){ sess.dati=r; sess.quando=Date.now(); store.set(K_SESS,sess); $("offBar").hidden=true; showHome("Aggiornato ✓"); }
+    else if(r.codice==="SESSIONE") sessioneScaduta();
+    else setStatus(r.errore||"Errore");
+  }catch(e){ mostraOffline(); }
+  b.classList.remove("gira"); b.disabled=false;
+}
 
 /* ======================= CASSAFORTE PIN ======================= */
 let vaultPin="", vaultVoci=[], vaultVisti={};
