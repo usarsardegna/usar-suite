@@ -882,6 +882,16 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
 </div>
 
 <!-- POPUP AVVISO URGENTE -->
+<!-- v2.14.2 invito ad attivare le notifiche (una volta) -->
+<div class="modal" id="ntfM">
+  <div class="sheet" style="text-align:center">
+    <div style="font-size:54px;line-height:1">🔔</div>
+    <h2 style="margin-top:8px">Vuoi ricevere gli avvisi sul telefono?</h2>
+    <p class="hint" style="font-size:14.5px">Quando esce un avviso per te ti arriva una notifica, anche con la Suite chiusa.<br>Basta un tocco: poi il telefono ti chiede <b>«Consenti»</b>.</p>
+    <button class="btn" id="ntfSi" onclick="closeModal('ntfM');attivaNtf()">🔔 Sì, attiva le notifiche</button>
+    <button class="btn sec" onclick="closeModal('ntfM')">Più tardi</button>
+  </div>
+</div>
 <div class="modal" id="urgM">
   <div class="sheet popup-urg">
     <div style="font-size:13px;font-weight:800;color:#e8384f;letter-spacing:1px">🚨 AVVISO URGENTE</div>
@@ -909,7 +919,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.14.0",
+  VERSIONE: "2.14.2",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -1947,7 +1957,15 @@ async function statoNtf(){
     try{ const r=await api("pushIscrivi",{token:sess.token, sub:sub.toJSON(), disp:nomeDispositivo()}); if(r.ok) store.set("usarSuite.ntfSync",Date.now()); }catch(e){}
   }
 }
-async function avviaNtf(){ await statoNtf(); renderAvvBanner(); if(!$("avvisi").hidden) renderNtf(); }
+async function avviaNtf(){
+  await statoNtf(); renderAvvBanner(); if(!$("avvisi").hidden) renderNtf();
+  // v2.14.2: lo chiedo da solo una volta (e poi ogni 30 giorni se ha risposto "Più tardi"), mai durante un avviso urgente
+  const ultima=store.get("usarSuite.ntfChiesto")||0;
+  if(ntf.stato==="da-attivare" && Date.now()-ultima>30*864e5 && !document.querySelector(".modal.open")){
+    store.set("usarSuite.ntfChiesto",Date.now());
+    setTimeout(()=>{ if(!document.querySelector(".modal.open") && $("home") && !$("home").hidden) openModal("ntfM"); },1200);
+  }
+}
 function renderNtf(){
   const box=$("ntfBox"); if(!box) return;
   const st=ntf.stato, adm=sess&&sess.dati&&sess.dati.admin;
@@ -1961,21 +1979,45 @@ function renderNtf(){
   else if(st==="non-pronte" && adm) h=card("off","🛠","Notifiche non ancora collegate (admin)","Nel foglio della Suite: menu <b>USAR Suite → Imposta notifiche sul telefono</b>.");
   box.innerHTML=h;
 }
+// v2.14.1: ogni passaggio ha un tempo massimo, così il tasto non resta mai bloccato su "Attivo…"
+function entro(ms, prom, passo){ return Promise.race([prom, new Promise((_,rej)=>setTimeout(()=>rej(new Error("tempo:"+passo)),ms))]); }
 async function attivaNtf(){
   const b=$("ntfOn"); if(b){ b.disabled=true; b.textContent="⏳ Attivo…"; }
+  let passo="permesso";
   try{
     if(DEMO){ store.set("usarSuite.demoNtf",true); ntf.stato="attive"; renderNtf(); renderAvvBanner(); setStatus("Notifiche attivate ✓"); return; }
-    const perm=await Notification.requestPermission();
-    if(perm!=="granted"){ ntf.stato = perm==="denied"?"bloccate":"da-attivare"; renderNtf(); return; }
-    const reg=await navigator.serviceWorker.ready;
+    let perm=Notification.permission;
+    if(perm!=="granted"){
+      perm=await entro(45000, new Promise(res=>{ const r=Notification.requestPermission(res); if(r&&r.then) r.then(res); }), "permesso");
+    }
+    if(perm!=="granted"){ ntf.stato = perm==="denied"?"bloccate":"da-attivare"; renderNtf(); if(perm!=="denied") ntfAiuto("Il telefono non ha dato il permesso."); return; }
+    passo="servizio";
+    const reg=await entro(15000, navigator.serviceWorker.ready, "servizio");
+    passo="iscrizione";
     let sub=await reg.pushManager.getSubscription();
     if(sub){ try{ await sub.unsubscribe(); }catch(e){} }    // riparto pulito (chiave sempre giusta)
-    sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(ntf.chiave)});
-    const r=await api("pushIscrivi",{token:sess.token, sub:sub.toJSON(), disp:nomeDispositivo()});
+    sub=await entro(25000, reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(ntf.chiave)}), "iscrizione");
+    passo="registrazione";
+    const r=await entro(25000, api("pushIscrivi",{token:sess.token, sub:sub.toJSON(), disp:nomeDispositivo()}), "registrazione");
     if(!r.ok) throw new Error(r.errore||"errore");
     store.set("usarSuite.ntfSync",Date.now());
     ntf.stato="attive"; renderNtf(); renderAvvBanner(); setStatus("🔔 Notifiche attivate su questo telefono ✓");
-  }catch(e){ setStatus("Non sono riuscito ad attivare le notifiche: riprova"); ntf.stato="da-attivare"; renderNtf(); }
+  }catch(e){
+    ntf.stato = (window.Notification && Notification.permission==="denied") ? "bloccate" : "da-attivare"; renderNtf();
+    const msg={permesso:"Il telefono non ha mostrato la richiesta di permesso.", servizio:"La Suite non è ancora pronta su questo telefono: chiudila del tutto e riaprila.",
+      iscrizione:"Il servizio notifiche del telefono non ha risposto.", registrazione:"Nessuna risposta dal server: controlla la connessione."}[passo];
+    ntfAiuto(msg+" (passo: "+passo+")");
+  }
+}
+function ntfAiuto(perche){
+  const sam=/samsungbrowser/i.test(navigator.userAgent);
+  const box=$("ntfBox"); if(!box) return;
+  box.insertAdjacentHTML("beforeend",`<div class="ntf-card off" style="display:block"><div class="nt">⚠️ Notifiche non attivate</div>
+    <div class="ns" style="margin-top:6px">${esc(perche)}<br><br><b>Prova così:</b><br>
+    1) Impostazioni del telefono → App → ${sam?"Samsung Internet":"Chrome"} → Notifiche → <b>attiva</b>.<br>
+    2) ${sam?"Nel browser: ☰ → Impostazioni → Siti e download → Notifiche":"Nel browser: lucchetto accanto all'indirizzo → Autorizzazioni → Notifiche"} → consenti <b>usarsardegna.github.io</b>.<br>
+    3) Se usi l'icona della Suite sulla schermata Home, prova ad aprirla una volta <b>dal browser</b> (usarsardegna.github.io/usar-suite) e attiva da lì.<br>
+    4) Chiudi e riapri la Suite, poi tocca di nuovo 🔔 Attiva notifiche.</div></div>`);
 }
 async function disattivaNtf(){
   const b=$("ntfOff"); if(b){ b.disabled=true; b.textContent="⏳…"; }
