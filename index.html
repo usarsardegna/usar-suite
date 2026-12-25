@@ -261,6 +261,28 @@ body.admin .g-add{display:block}
 .g-empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:14px;line-height:1.5}
 .g-empty b{display:block;font-size:30px;margin-bottom:6px}
 .hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+/* v2.14 destinatari e notifiche */
+.seg.dest{flex-wrap:wrap;gap:6px}
+.seg.dest button{flex:1 1 30%;min-width:92px;padding:9px 4px;font-size:13px;--pc:#4a9cf0}
+.pk-box{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--panel2)}
+.pk-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.pk-tools button{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:5px 9px;font-size:12px;font-weight:700;color:var(--txt)}
+.pk-list{max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.pk-row{display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:8px;font-size:14px;cursor:pointer}
+.pk-row:hover{background:var(--panel)}
+.pk-row input{width:20px;height:20px;accent-color:#4a9cf0;flex-shrink:0}
+.pk-row small{color:var(--muted);margin-left:auto;font-size:11px}
+.riep{margin-top:10px;padding:9px 12px;border-radius:10px;background:#13283f;border:1px solid #24527d;font-size:13px;line-height:1.4}
+.badge.dest{background:#13283f;color:#8cc4ff}
+.ntf-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);margin-bottom:10px}
+.ntf-card .ni{font-size:26px}
+.ntf-card .nt{font-weight:800;font-size:15px}
+.ntf-card .ns{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.ntf-card .nb{margin-left:auto;display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.ntf-card .nb button{border:0;border-radius:10px;padding:9px 12px;font-weight:800;font-size:13px;background:var(--red);color:#fff;white-space:nowrap}
+.ntf-card .nb button.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+.ntf-card.on{border-color:#2fb36d;background:color-mix(in srgb,#2fb36d 10%,var(--panel))}
+.ntf-card.off{border-color:#f28c00}
 
 /* ===== METEO (chip) ===== */
 .meteo-chip .mi{font-size:19px;line-height:1}
@@ -591,6 +613,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
   <!-- ================= AVVISI ================= -->
   <section id="avvisi" class="view" hidden>
     <div class="g-top"><button class="back" onclick="backHome()">← App</button><h2>📢 Avvisi</h2></div>
+    <div id="ntfBox"></div>
     <div class="v-list" id="aList"></div>
   </section>
 
@@ -777,6 +800,27 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
       <option value="1">1 giorno</option><option value="3">3 giorni</option><option value="7" selected>7 giorni</option>
       <option value="30">30 giorni</option><option value="0">Finché non lo tolgo</option>
     </select>
+    <label>👥 Destinatari (chi lo vede e riceve la notifica)</label>
+    <div class="seg dest" id="afDest">
+      <button type="button" data-d="Tutti">👥 Tutti</button>
+      <button type="button" data-d="Logisti">📦 Logisti</button>
+      <button type="button" data-d="Controlli">✅ CTR</button>
+      <button type="button" data-d="Admin">🔑 Solo admin</button>
+      <button type="button" data-d="Persone">☑️ Scegli persone</button>
+    </div>
+    <div class="pk-box" id="afPersBox" hidden>
+      <input class="in" id="afPersCerca" placeholder="🔍 Cerca per cognome…" autocomplete="off">
+      <div class="pk-tools">
+        <button type="button" onclick="pkSegna('tutti',true)">✔ Tutti</button>
+        <button type="button" onclick="pkSegna('tutti',false)">✖ Nessuno</button>
+        <button type="button" onclick="pkSegna('lgs',true)">+ Logisti</button>
+        <button type="button" onclick="pkSegna('ctr',true)">+ CTR</button>
+        <button type="button" onclick="pkSegna('adm',true)">+ Admin</button>
+      </div>
+      <div class="pk-list" id="afPersList"></div>
+    </div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="afNotif" checked> 🔔 Notifica sul telefono ai destinatari</label>
+    <div class="riep" id="afRiep" hidden></div>
     <div id="afTgBox">
       <label>📲 Avvisa anche su Telegram</label>
       <div class="seg tg" id="afTg">
@@ -865,7 +909,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-wei
    Vuoto = modalità dimostrazione (dati finti).
    ===================================================================== */
 const CONFIG = {
-  VERSIONE: "2.13.0",
+  VERSIONE: "2.14.0",
   API_URL: "https://script.google.com/macros/s/AKfycbzWhhKI_ND0NqDMvIM7drITZUeSYTgPDtfggG2rHPvzBc9WPWX2fQFitSPwbYqSs1N5xA/exec",
   PIN_LEN: 6
 };
@@ -958,6 +1002,8 @@ async function demoApi(q){
   function demoCtrlOk(u){ const p=(db.pers||[]).find(x=>x.id===u.id); return u.admin || (p ? !!p.controlli : u.id==="U003"); }
   if(q.azione==="controlli"){ const u=daTok(q.token); if(!u) return {ok:false,codice:"SESSIONE"}; if(!demoCtrlOk(u)) return {ok:true,abilitato:false};
     return {ok:true,abilitato:true,dati:{consumabili:{totale:3,esauriti:1,sottoScorta:2,link:"https://script.google.com/macros/s/DEMO/exec?cons=1"},scaduti:2,inScadenza:3,inRegola:5,elenco:[{nome:"Controllo DUCATO",stato:"SCADUTO"},{nome:"Batterie in carica",stato:"SCADUTO"},{nome:"Radio cariche",stato:"IN SCADENZA"}]}}; }
+  if(q.azione==="contaDestinatari"){ const p=db.pers||[{attivo:true}]; const n=q.destinatari.tipo==="Persone"?q.destinatari.ids.length:q.destinatari.tipo==="Tutti"?6:2; return {ok:true,persone:n,conNotifiche:Math.max(0,n-2),postino:true}; }
+  if(q.azione==="pushInfo") return {ok:true,pronto:true,chiave:"demo"};
   if(q.azione==="notifiche"){ const u=daTok(q.token); if(!u) return {ok:false,codice:"SESSIONE"}; const p=(db.pers||[]).find(x=>x.id===u.id);
     const num={}; db.apps.forEach(a=>{ if(a.pallino && (p ? p.notifiche&&p.notifiche[a.spunta] : u.admin)) num[a.id]=5; }); return {ok:true,numeri:num}; }
   const cod = () => String(q.codice||"").trim().toUpperCase()===db.codice;
@@ -1138,6 +1184,8 @@ function entra(r){
   showHome("Aggiornato ora");
 }
 function logout(){
+  if(sess){ const tk=sess.token; if(ntfSup()) iscrizioneAttuale().then(sub=>{ if(sub){ api("pushTogli",{token:tk, endpoint:sub.endpoint}).catch(()=>{}); sub.unsubscribe().catch(()=>{}); } }); }
+  ntf.stato=""; ntf.info=null; try{ navigator.clearAppBadge && navigator.clearAppBadge(); }catch(e){}
   if(sess) api("esci",{token:sess.token}).catch(()=>{});
   sess=null; ctrl=null; notif={}; gruppo="Operative"; store.del(K_SESS); adminMode=false; document.body.classList.remove("admin"); $("btnAgg").hidden=true;
   showAuth();
@@ -1185,7 +1233,8 @@ function showHome(statusTxt){
   VISTE.forEach(x=>$(x).hidden = x!=="home");
   $("btnAgg").hidden=false;
   render(); aggiornaStrip(); renderAvvBanner(); renderCtrlBanner(); leggiControlli(); leggiNotifiche(); caricaMeteo(); aggiornaPosizioneAuto(); setStatus(statusTxt);
-  popupUrgente();
+  suonoNuovi(); avviaNtf();
+  if(!apriDaNotifica()) popupUrgente();
 }
 function render(){
   $("adminbar").hidden=!adminMode; $("btnAdmin").classList.toggle("on",adminMode);
@@ -1326,7 +1375,7 @@ const VISTE=["home","guide","avvisi","meteo","personale","vault","stato"];
 function showView(v){
   VISTE.forEach(x=>$(x).hidden = x!==v);
   if(v==="guide") renderGuide();
-  if(v==="avvisi"){ renderAvvisi(); segnaLetti(); }
+  if(v==="avvisi"){ renderAvvisi(); segnaLetti(); aggiornaBadge(); renderNtf(); }
   if(v==="meteo") renderMeteo(true);
   if(v==="personale") caricaPersonale();
   if(v==="stato") caricaStato();
@@ -1461,6 +1510,9 @@ function quando(iso){
 }
 function renderAvvBanner(){
   const list=avvisi(), b=$("avvBanner");
+  aggiornaBadge();
+  const invito = ntf.stato==="da-attivare";
+  if(!list.length && !adminMode && invito){ b.hidden=false; b.className="avv-banner pr-Normale"; b.innerHTML='<span class="ai">🔔</span><div><div class="at">Notifiche degli avvisi</div><div class="as">Tocca per attivarle su questo telefono</div></div><span class="ar">›</span>'; return; }
   if(!list.length && !adminMode){ b.hidden=true; return; }
   b.hidden=false;
   if(!list.length){ b.className="avv-banner pr-Normale"; b.innerHTML='<span class="ai">📢</span><div><div class="at">Nessun avviso</div><div class="as">Tocca per pubblicarne uno</div></div><span class="ar">›</span>'; return; }
@@ -1469,7 +1521,7 @@ function renderAvvBanner(){
   b.className="avv-banner pr-"+top.priorita;
   const altri=list.length-1;
   b.innerHTML=`<span class="ai">${PR_ICO[top.priorita]}</span><div style="min-width:0"><div class="at">${esc(top.titolo)}</div>
-    <div class="as">${quando(top.data)}${altri>0?` · altri ${altri} avvis${altri===1?"o":"i"}`:""}</div></div>
+    <div class="as">${quando(top.data)}${altri>0?` · altri ${altri} avvis${altri===1?"o":"i"}`:""}${invito?" · 🔔 attiva le notifiche":""}</div></div>
     <span class="ar">${nl.length?`<span class="dotnew">${nl.length} NUOV${nl.length===1?"O":"I"}</span>`:""}›</span>`;
 }
 function renderAvvisi(){
@@ -1479,7 +1531,7 @@ function renderAvvisi(){
       <div class="ah"><span class="apr">${PR_ICO[a.priorita]} ${a.priorita.toUpperCase()}</span><span class="adt">${quando(a.data)}</span>${l.includes(a.id)?"":'<span class="dotnew">NUOVO</span>'}</div>
       <div class="att">${esc(a.titolo)}</div>
       ${a.testo?`<div class="atx">${esc(a.testo)}</div>`:""}
-      <div class="aft"><span>${esc(a.autore)}</span>${a.scadenza?`<span>· visibile fino al ${dataIt(a.scadenza)}</span>`:""}
+      <div class="aft"><span>${esc(a.autore)}</span>${a.scadenza?`<span>· visibile fino al ${dataIt(a.scadenza)}</span>`:""}${a.destinatari&&a.destinatari!=="Tutti"?`<span class="badge dest">👥 ${esc(a.destinatari)}</span>`:""}
         <div class="gtools"><button onclick="openAvviso(${i})" aria-label="Modifica">✎</button><button class="del" onclick="askDeleteAvviso(${i})" aria-label="Elimina">🗑</button></div></div>
     </div>`).join("");
   if(!list.length) html='<div class="g-empty"><b>📭</b>Nessun avviso in questo momento.</div>';
@@ -1517,23 +1569,79 @@ function openAvviso(i){
   $("afTg").querySelector('[data-c="comando"]').disabled=!tg.comando;
   $("afTg").querySelector('[data-c="entrambi"]').disabled=!(tg.regionale && tg.comando);
   setCanale("");
+  // v2.14 destinatari: in modifica riparto da quelli dell'avviso, la notifica è spenta (non disturbo di nuovo)
+  aDest = i>=0 ? (a.destTipo||"Tutti") : "Tutti";
+  aIds = new Set(i>=0 && a.destIds ? a.destIds : []);
+  $("afNotif").checked = i<0;
+  $("afPersCerca").value="";
+  setDest(aDest);
   $("afErr").textContent=""; openModal("avvM");
+}
+/* ---------- v2.14 destinatari ---------- */
+let aDest="Tutti", aIds=new Set(), riepT=null;
+function setDest(d){
+  aDest=d; [...$("afDest").children].forEach(b=>b.classList.toggle("on",b.dataset.d===d));
+  $("afPersBox").hidden = d!=="Persone";
+  if(d==="Persone") caricaPick(); else riepilogo();
+}
+$("afDest").onclick=e=>{ const b=e.target.closest("[data-d]"); if(b) setDest(b.dataset.d); };
+$("afNotif").onchange=riepilogo;
+$("afPersCerca").addEventListener("input",renderPick);
+$("afPersList").addEventListener("change",e=>{ const c=e.target.closest("input[data-id]"); if(!c) return; c.checked?aIds.add(c.dataset.id):aIds.delete(c.dataset.id); riepilogo(); });
+async function caricaPick(){
+  if(!persone.length){
+    $("afPersList").innerHTML='<div class="hint">Carico l\'elenco…</div>';
+    try{ const r=await api("personale",{token:sess.token}); if(r.ok){ persone=r.persone; pSpunte=Array.isArray(r.spunte)?r.spunte:[]; } }catch(e){}
+  }
+  renderPick(); riepilogo();
+}
+function renderPick(){
+  const q=$("afPersCerca").value.trim().toLowerCase();
+  const l=persone.filter(p=>p.attivo && (!q || p.nome.toLowerCase().includes(q)));
+  $("afPersList").innerHTML = l.length ? l.map(p=>`<label class="pk-row"><input type="checkbox" data-id="${esc(p.id)}" ${aIds.has(p.id)?"checked":""}><span>${esc(p.nome)}</span><small>${[p.admin?"ADM":"",p.logista?"LOG":"",p.controlli?"CTR":""].filter(Boolean).join(" · ")}</small></label>`).join("")
+    : '<div class="hint">Nessun nome trovato.</div>';
+}
+function pkSegna(g,val){
+  persone.filter(p=>p.attivo && (g==="tutti" || (g==="lgs"&&p.logista) || (g==="ctr"&&p.controlli) || (g==="adm"&&p.admin)))
+    .forEach(p=>val?aIds.add(p.id):aIds.delete(p.id));
+  renderPick(); riepilogo();
+}
+function riepilogo(){
+  clearTimeout(riepT);
+  const box=$("afRiep");
+  if(aDest==="Persone" && !aIds.size){ box.hidden=false; box.innerHTML="☑️ Spunta almeno una persona."; return; }
+  box.hidden=false; box.innerHTML="⏳ Conto i destinatari…";
+  riepT=setTimeout(async()=>{
+    try{
+      const r=await api("contaDestinatari",{token:sess.token, destinatari:{tipo:aDest, ids:[...aIds]}});
+      if(!r.ok){ box.hidden=true; return; }
+      let t=`👥 Lo vedranno <b>${r.persone}</b> person${r.persone===1?"a":"e"}`;
+      if($("afNotif").checked) t += !r.postino ? " · 🔕 notifiche non ancora impostate" : ` · 🔔 notifica a <b>${r.conNotifiche}</b>${r.persone>r.conNotifiche?` (gli altri non l'hanno ancora attivata)`:""}`;
+      box.innerHTML=t;
+    }catch(e){ box.hidden=true; }
+  },350);
 }
 async function saveAvviso(){
   const titolo=$("afTitolo").value.trim();
   if(!titolo){ $("afErr").textContent="Scrivi il titolo"; return; }
-  const avviso={titolo, testo:$("afTesto").value.trim(), priorita:aPr, giorni:$("afGiorni").value};
+  if(aDest==="Persone" && !aIds.size){ $("afErr").textContent="Spunta almeno una persona"; return; }
+  const avviso={titolo, testo:$("afTesto").value.trim(), priorita:aPr, giorni:$("afGiorni").value, destinatari:{tipo:aDest, ids:aDest==="Persone"?[...aIds]:[]}};
   if(aEdit>=0) avviso.id=avvisi()[aEdit].id;
   busy($("afSave"),true); $("afErr").textContent="";
   try{
-    const r=await api("salvaAvviso",{token:sess.token, avviso, canale:aCanale});
+    const r=await api("salvaAvviso",{token:sess.token, avviso, canale:aCanale, notifica:$("afNotif").checked});
     if(r.ok){
       // l'autore non deve vederlo come "nuovo"
       const nuovi=(r.avvisi||[]).map(a=>a.id).filter(id=>!avvisi().some(a=>a.id===id));
       store.set(K_LETTI, letti().concat(nuovi)); store.set("usarSuite.popupVisti",(store.get("usarSuite.popupVisti")||[]).concat(nuovi));
       aggiornaTutto(r); closeModal("avvM");
-      if(String(r.esito||"").indexOf("telegram_errore")===0) setStatus("Avviso pubblicato, ma Telegram non è partito: controlla IMPOSTAZIONI");
-      else setStatus(r.esito==="telegram_ok"?"Avviso pubblicato e inviato su Telegram ✓":"Avviso pubblicato ✓");
+      const es=String(r.esito||""), parti=[];
+      const pm=es.match(/push_ok:(\d+):(\d+)/), pe=es.match(/push_errore:(.*)$/);
+      if(pm) parti.push(`🔔 notifica a ${pm[2]} telefon${pm[2]==="1"?"o":"i"}`);
+      if(pe) parti.push("🔕 notifica non partita ("+pe[1]+")");
+      if(es.indexOf("telegram_errore")===0) parti.push("Telegram non è partito: controlla IMPOSTAZIONI");
+      else if(es.indexOf("telegram_ok")===0) parti.push("inviato su Telegram");
+      setStatus("Avviso pubblicato ✓"+(parti.length?" · "+parti.join(" · "):""));
     }
     else if(r.codice==="SESSIONE"){ closeModal("avvM"); sessioneScaduta(); }
     else $("afErr").textContent=r.errore||"Errore";
@@ -1811,6 +1919,113 @@ async function leggiControlli(){
 }
 ctrlTimer=setInterval(()=>{ if(sess && document.visibilityState==="visible") leggiControlli(); }, 5*60000);
 document.addEventListener("visibilitychange",()=>{ if(sess && document.visibilityState==="visible" && Date.now()-ctrlOra>5*60000) leggiControlli(); });
+
+/* ======================= v2.14 NOTIFICHE SUL TELEFONO ======================= */
+const ntf={stato:"", chiave:"", info:null};   // stato: non-supportate | iphone-installa | non-pronte | bloccate | da-attivare | attive
+const ntfSup=()=>("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+function b64u(s){ s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
+function nomeDispositivo(){
+  const u=navigator.userAgent;
+  const so = /android/i.test(u)?"Android":isIOS()?"iPhone/iPad":/windows/i.test(u)?"PC Windows":/mac/i.test(u)?"Mac":"Dispositivo";
+  const br = /samsungbrowser/i.test(u)?"Samsung Internet":/edg\//i.test(u)?"Edge":/firefox/i.test(u)?"Firefox":/crios|chrome/i.test(u)?"Chrome":/safari/i.test(u)?"Safari":"";
+  return so+(br?" · "+br:"");
+}
+async function iscrizioneAttuale(){ try{ const reg=await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); }catch(e){ return null; } }
+async function statoNtf(){
+  if(DEMO){ ntf.stato = store.get("usarSuite.demoNtf") ? "attive" : "da-attivare"; return; }
+  if(!ntfSup()){ ntf.stato = isIOS() && !isStandalone() ? "iphone-installa" : "non-supportate"; return; }
+  if(!ntf.info){ try{ const r=await api("pushInfo",{token:sess.token}); if(r.ok) ntf.info=r; }catch(e){} }
+  if(!ntf.info || !ntf.info.pronto){ ntf.stato="non-pronte"; return; }
+  ntf.chiave=ntf.info.chiave;
+  if(Notification.permission==="denied"){ ntf.stato="bloccate"; return; }
+  const sub=await iscrizioneAttuale();
+  ntf.stato = sub && Notification.permission==="granted" ? "attive" : "da-attivare";
+  // ogni 7 giorni ricordo al server che questo telefono è ancora mio
+  if(ntf.stato==="attive" && Date.now()-(store.get("usarSuite.ntfSync")||0)>7*864e5){
+    try{ const r=await api("pushIscrivi",{token:sess.token, sub:sub.toJSON(), disp:nomeDispositivo()}); if(r.ok) store.set("usarSuite.ntfSync",Date.now()); }catch(e){}
+  }
+}
+async function avviaNtf(){ await statoNtf(); renderAvvBanner(); if(!$("avvisi").hidden) renderNtf(); }
+function renderNtf(){
+  const box=$("ntfBox"); if(!box) return;
+  const st=ntf.stato, adm=sess&&sess.dati&&sess.dati.admin;
+  const card=(cls,ic,t,sub,btn)=>`<div class="ntf-card ${cls}"><span class="ni">${ic}</span><div style="min-width:0"><div class="nt">${t}</div><div class="ns">${sub}</div></div><div class="nb">${btn||""}</div></div>`;
+  let h="";
+  if(st==="attive") h=card("on","🔔","Notifiche attive su questo telefono","Quando esce un avviso per te, arriva anche con la Suite chiusa.",'<button class="sec" id="ntfProva" onclick="provaNtf()">Prova</button><button class="sec" id="ntfOff" onclick="disattivaNtf()">Disattiva</button>');
+  else if(st==="da-attivare") h=card("off","🔕","Notifiche degli avvisi","Ricevi gli avvisi sul telefono, anche con la Suite chiusa.",'<button id="ntfOn" onclick="attivaNtf()">🔔 Attiva notifiche</button>');
+  else if(st==="bloccate") h=card("off","⛔","Notifiche bloccate","Le hai bloccate per questo sito: riattivale dalle impostazioni del browser (lucchetto accanto all'indirizzo → Notifiche → Consenti), poi torna qui.");
+  else if(st==="iphone-installa") h=card("off","📱","Su iPhone serve installare la Suite","Tocca Condividi ⬆️ → <b>Aggiungi alla schermata Home</b>, apri la Suite dall'icona nuova e torna qui per attivare le notifiche.");
+  else if(st==="non-supportate") h=card("","ℹ️","Notifiche non disponibili","Questo browser non supporta le notifiche. Usa Chrome o Samsung Internet (Android), oppure la Suite installata su iPhone.");
+  else if(st==="non-pronte" && adm) h=card("off","🛠","Notifiche non ancora collegate (admin)","Nel foglio della Suite: menu <b>USAR Suite → Imposta notifiche sul telefono</b>.");
+  box.innerHTML=h;
+}
+async function attivaNtf(){
+  const b=$("ntfOn"); if(b){ b.disabled=true; b.textContent="⏳ Attivo…"; }
+  try{
+    if(DEMO){ store.set("usarSuite.demoNtf",true); ntf.stato="attive"; renderNtf(); renderAvvBanner(); setStatus("Notifiche attivate ✓"); return; }
+    const perm=await Notification.requestPermission();
+    if(perm!=="granted"){ ntf.stato = perm==="denied"?"bloccate":"da-attivare"; renderNtf(); return; }
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(sub){ try{ await sub.unsubscribe(); }catch(e){} }    // riparto pulito (chiave sempre giusta)
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(ntf.chiave)});
+    const r=await api("pushIscrivi",{token:sess.token, sub:sub.toJSON(), disp:nomeDispositivo()});
+    if(!r.ok) throw new Error(r.errore||"errore");
+    store.set("usarSuite.ntfSync",Date.now());
+    ntf.stato="attive"; renderNtf(); renderAvvBanner(); setStatus("🔔 Notifiche attivate su questo telefono ✓");
+  }catch(e){ setStatus("Non sono riuscito ad attivare le notifiche: riprova"); ntf.stato="da-attivare"; renderNtf(); }
+}
+async function disattivaNtf(){
+  const b=$("ntfOff"); if(b){ b.disabled=true; b.textContent="⏳…"; }
+  if(DEMO){ store.del("usarSuite.demoNtf"); ntf.stato="da-attivare"; renderNtf(); renderAvvBanner(); return; }
+  const sub=await iscrizioneAttuale();
+  try{ if(sub){ await api("pushTogli",{token:sess.token, endpoint:sub.endpoint}); await sub.unsubscribe(); } }catch(e){}
+  ntf.stato="da-attivare"; renderNtf(); renderAvvBanner(); setStatus("Notifiche disattivate su questo telefono");
+}
+async function provaNtf(){
+  const b=$("ntfProva"); if(b){ b.disabled=true; b.textContent="⏳ Invio…"; }
+  try{
+    if(DEMO){ setStatus("Prova inviata (anteprima)"); }
+    else{ const r=await api("pushProva",{token:sess.token});
+      setStatus(r.ok ? (r.arrivate?"🔔 Prova inviata: tra pochi secondi arriva la notifica":"Nessun telefono attivo trovato: riattiva le notifiche") : "Prova non riuscita: "+(r.errore||"errore")); }
+  }catch(e){ setStatus("Nessuna connessione"); }
+  if(b){ b.disabled=false; b.textContent="Prova"; }
+}
+/* numerino sull'icona (Suite installata) e suono per gli avvisi nuovi a Suite aperta */
+function aggiornaBadge(){
+  try{ const n=sess?nonLetti().length:0;
+    if(navigator.setAppBadge){ n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } }catch(e){}
+}
+function suonoNuovi(){
+  const primo=!store.get("usarSuite.suonati");          // prima apertura su questo telefono: non suono per gli avvisi vecchi
+  const suonati=store.get("usarSuite.suonati")||[];
+  const nuovi=nonLetti().filter(a=>!suonati.includes(a.id));
+  store.set("usarSuite.suonati", suonati.concat(nuovi.map(a=>a.id)).slice(-80));
+  if(primo || !nuovi.length) return;
+  const urg=nuovi.some(a=>a.priorita==="Urgente");
+  try{ navigator.vibrate && navigator.vibrate(urg?[300,120,300,120,300]:[140,70,140]); }catch(e){}
+  try{
+    const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+    const ac=new C(), t=ac.currentTime;
+    (urg?[880,660,880,660]:[880,1175]).forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain();
+      o.type="sine"; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+i*.18); g.gain.exponentialRampToValueAtTime(0.25,t+i*.18+.02); g.gain.exponentialRampToValueAtTime(0.0001,t+i*.18+.16);
+      o.connect(g); g.connect(ac.destination); o.start(t+i*.18); o.stop(t+i*.18+.17); });
+    setTimeout(()=>{ try{ ac.close(); }catch(e){} },1500);
+  }catch(e){}
+}
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("message",ev=>{
+    const d=ev.data||{};
+    if(d.tipo==="nuovo-avviso" && sess) aggiornaOra();
+    if(d.tipo==="apri-avvisi" && sess) aggiornaOra().then(()=>showView("avvisi"));
+  });
+}
+function apriDaNotifica(){
+  if(/^#avviso=/.test(location.hash)){ history.replaceState(null,"",location.pathname+location.search); showView("avvisi"); return true; }
+  return false;
+}
 
 /* ======================= v2.13 PALLINI DELLE APP ======================= */
 // numeri letti dal server della suite, solo per le app di cui hai la spunta "NOTIFICHE ..."; si aggiornano all'apertura e col tasto Aggiorna
