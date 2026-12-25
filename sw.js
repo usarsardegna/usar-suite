@@ -1,5 +1,5 @@
 // USAR-SAR01 SUITE - permette di aprire la suite anche senza rete
-const CACHE = 'usar-suite-v29';
+const CACHE = 'usar-suite-v30';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-v27-192.png', 'icon-v27-512.png', 'logo-vvf.png', 'logo-usar.png',
   'app-attivazioni.png', 'app-logistica.png', 'app-accessi.png', 'app-usartac.png', 'app-posizione.png', 'app-quadro.png', 'app-controlli.png', 'app-consumabili.png', 'logo-scritta.png', 'icon-splash-512.png', 'notif-badge.png'];
 
@@ -40,14 +40,21 @@ self.addEventListener('push', e => {
     data: { url: String(d.url || './') }
   };
   e.waitUntil((async () => {
-    await self.registration.showNotification(titolo, opz);
+    // prima avviso la Suite se è aperta (serve anche a capire se il telefono riceve)
+    try {
+      const tutte = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      tutte.forEach(c => c.postMessage({ tipo: 'nuovo-avviso' }));
+    } catch (err) {}
+    // poi la notifica: se il browser rifiuta qualche opzione, riprovo con quelle essenziali
+    try { await self.registration.showNotification(titolo, opz); }
+    catch (err) {
+      try { await self.registration.showNotification(titolo, { body: opz.body, icon: opz.icon, tag: opz.tag, data: opz.data }); }
+      catch (err2) { await self.registration.showNotification(titolo, { body: opz.body }); }
+    }
     try {
       const n = (await self.registration.getNotifications()).length;
       if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(n);
     } catch (err) {}
-    // se la suite è aperta, la avviso di aggiornarsi
-    const tutte = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    tutte.forEach(c => c.postMessage({ tipo: 'nuovo-avviso' }));
   })());
 });
 self.addEventListener('notificationclick', e => {
